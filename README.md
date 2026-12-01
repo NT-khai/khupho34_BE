@@ -33,6 +33,11 @@ $ npm install
 
 ## Compile and run the project
 
+For local MySQL access, copy `.env.example` to `.env` and set `DATABASE_URL`
+for your `khupho` database. The Prisma schema was introspected from the existing
+database. Run `npx prisma db pull` to refresh it and `npm run prisma:generate`
+to regenerate the client. Build and development start scripts generate it automatically.
+
 ```bash
 # development
 $ npm run start
