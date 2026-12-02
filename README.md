@@ -339,6 +339,26 @@ For databases with the old banner columns, apply [the banner schema update](pris
 before deploying this API. The update removes the stored destination and
 manual order values.
 
+### Popup notifications
+
+The admin page uses the existing Prisma `popup_notifications` table.
+It lists records with `GET /popup-notifications?page=1`, creates them
+with `POST /popup-notifications/editor`, updates them with
+`PATCH /popup-notifications/:id/editor`, and removes them with
+`DELETE /popup-notifications/:id`. The editor endpoints take a multipart
+`payload` JSON field and an optional image in `file`, with
+`X-Requested-With: XMLHttpRequest`. The JSON includes `title`,
+optional `content`, `status` (`active` or `off`), and the timestamps
+`startAt` and `endAt`. Send an explicit time zone in timestamps.
+`endAt: null` keeps the popup open-ended. Send both timestamps when
+changing the schedule, or `removeFile: true` to remove an existing image.
+
+`GET /public/popup-notifications/active` returns `{ popup: null }` or
+the newest enabled popup whose start has passed and whose end has not.
+The response contains `id`, `title`, `content`, and `imageUrl`.
+Uploaded images use `GET /public/popup-notifications/images/:filename`
+while the popup is within its display window.
+
 ## Image conversion
 
 Call `prepareImage` in `src/common/image.ts` to get the image bytes and file

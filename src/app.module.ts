@@ -9,6 +9,7 @@ import { CommentModule } from './comment/comment.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
 import { FeedbackModule } from './feedback/feedback.module.js';
 import { NewsModule } from './news/news.module.js';
+import { PopupNotificationModule } from './popup-notification/popup-notification.module.js';
 import { PostModule } from './post/post.module.js';
 import { PostImageModule } from './post-images/post-image.module.js';
 import { PresenceModule } from './presence/presence.module.js';
@@ -30,6 +31,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     FeedbackModule,
     ResolutionModule,
     BannerModule,
+    PopupNotificationModule,
     PostModule,
     PostImageModule,
     NewsModule,
