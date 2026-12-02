@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { computePagination } from '../common/pagination.js';
 import type { banners } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { rethrowRecordNotFound } from '../prisma/record-errors.js';
@@ -36,11 +37,17 @@ export class BannerService {
     return toResponse(banner);
   }
 
-  async list() {
-    const banners = await this.prisma.client.banners.findMany({
-      orderBy: [{ sort_order: 'asc' }, { id: 'desc' }],
-    });
-    return banners.map(toResponse);
+  async list(rawPage?: string) {
+    const orderBy = [{ sort_order: 'asc' }, { id: 'desc' }] as const;
+    const banners = this.prisma.client.banners;
+    if (rawPage === undefined) {
+      return (await banners.findMany({ orderBy: [...orderBy] })).map(toResponse);
+    }
+
+    const total = await banners.count();
+    const { skip, take, ...pagination } = computePagination(rawPage, total, 5);
+    const items = await banners.findMany({ orderBy: [...orderBy], skip, take });
+    return { items: items.map(toResponse), ...pagination };
   }
 
   async get(id: bigint) {

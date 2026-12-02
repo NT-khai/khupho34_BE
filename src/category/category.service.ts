@@ -59,7 +59,7 @@ export class CategoryService {
         data: {
           name: input.name,
           slug: input.slug ?? generateCategorySlug(input.name),
-          logo_url: input.logoUrl,
+          logo_url: input.logoUrl ?? '/logo.webp',
         },
       });
       return toResponse(category);

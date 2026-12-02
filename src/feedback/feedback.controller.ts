@@ -59,8 +59,10 @@ export class FeedbackController {
     @Query('page') page?: string,
     @Query('status') status?: string,
     @Query('q') query?: string,
+    @Query('focus') focus?: string,
   ) {
-    return this.feedbacks.list(page, status, query);
+    const focusId = focus === undefined ? undefined : parseUnsignedBigIntId(focus, 'feedback');
+    return this.feedbacks.list(page, status, query, focusId);
   }
 
   @Get('notifications')

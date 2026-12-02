@@ -114,10 +114,10 @@ export class ResolutionFileController {
   @Get(':filename')
   @Header('Cache-Control', 'no-store')
   @Header('X-Content-Type-Options', 'nosniff')
-  async download(@Param('filename') filename: string) {
+  async serve(@Param('filename') filename: string, @Query('inline') inline?: string) {
     return new StreamableFile(await this.storage.stream(filename), {
       type: 'application/pdf',
-      disposition: 'attachment; filename="nghi-quyet.pdf"',
+      disposition: `${inline === '1' ? 'inline' : 'attachment'}; filename="nghi-quyet.pdf"`,
     });
   }
 }

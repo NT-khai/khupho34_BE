@@ -10,6 +10,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
   UploadedFile,
   UseInterceptors,
@@ -75,8 +76,8 @@ export class BannerController {
 
   @Get()
   @Header('Cache-Control', 'no-store')
-  list() {
-    return this.banners.list();
+  list(@Query('page') page?: string) {
+    return this.banners.list(page);
   }
 
   @Get(':id')

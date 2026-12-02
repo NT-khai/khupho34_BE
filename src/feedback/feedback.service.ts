@@ -248,11 +248,17 @@ export class FeedbackService {
     return { unread, items: items.map(({ id, title, created_at }) => ({ id: id.toString(), title, createdAt: created_at })) };
   }
 
-  async list(rawPage?: string, rawStatus?: string, rawQuery?: string) {
+  async list(
+    rawPage?: string,
+    rawStatus?: string,
+    rawQuery?: string,
+    focusId?: bigint,
+  ) {
     if (
       rawPage === undefined &&
       rawStatus === undefined &&
-      rawQuery === undefined
+      rawQuery === undefined &&
+      focusId === undefined
     ) {
       const feedbacks = await this.prisma.client.feedbacks.findMany({
         orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
@@ -262,6 +268,7 @@ export class FeedbackService {
     }
 
     const query = rawQuery?.trim().slice(0, 120) ?? '';
+    const queryId = /^[1-9]\d{0,19}$/.test(query) ? BigInt(query) : null;
     const statusFilter =
       rawStatus === feedbacks_status.PENDING ||
       rawStatus === feedbacks_status.PROCESSING ||
@@ -277,6 +284,9 @@ export class FeedbackService {
             { sender_name: { contains: query } },
             { sender_phone: { contains: query } },
             { location: { contains: query } },
+            ...(queryId !== null && queryId <= 18_446_744_073_709_551_615n
+              ? [{ id: queryId }]
+              : []),
           ],
         }
       : {};
@@ -303,10 +313,32 @@ export class FeedbackService {
       else if (group.status === feedbacks_status.RESOLVED) counts.resolved = n;
     }
 
+    const limit = 5;
+    let requestedPage = rawPage;
+    if (focusId !== undefined) {
+      const target = await this.prisma.client.feedbacks.findFirst({
+        where: { ...where, id: focusId },
+        select: { id: true, created_at: true },
+      });
+      if (target) {
+        const preceding = await this.prisma.client.feedbacks.count({
+          where: {
+            AND: [where, {
+              OR: [
+                { created_at: { gt: target.created_at } },
+                { created_at: target.created_at, id: { gt: target.id } },
+              ],
+            }],
+          },
+        });
+        requestedPage = String(Math.floor(preceding / limit) + 1);
+      }
+    }
+
     const { page, pageSize, totalPages, skip, take } = computePagination(
-      rawPage,
+      requestedPage,
       total,
-      5,
+      limit,
     );
     const feedbacks = await this.prisma.client.feedbacks.findMany({
       where,

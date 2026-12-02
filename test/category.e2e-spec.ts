@@ -110,14 +110,16 @@ describe('Category management (e2e)', () => {
       ...record,
       name: 'Điểm tin',
       slug: 'diem-tin',
+      logo_url: '/logo.webp',
     });
     await http
-      .post('/categories')
+      .post('/categories/editor')
       .set('Cookie', accessCookie)
-      .send({ name: 'Điểm tin' })
-      .expect(201, { ...view, name: 'Điểm tin', slug: 'diem-tin' });
+      .set('X-Requested-With', 'XMLHttpRequest')
+      .field('payload', JSON.stringify({ name: 'Điểm tin' }))
+      .expect(201, { ...view, name: 'Điểm tin', slug: 'diem-tin', logoUrl: '/logo.webp' });
     expect(categories.create).toHaveBeenLastCalledWith({
-      data: { name: 'Điểm tin', slug: 'diem-tin', logo_url: undefined },
+      data: { name: 'Điểm tin', slug: 'diem-tin', logo_url: '/logo.webp' },
     });
     await http
       .get('/categories')
