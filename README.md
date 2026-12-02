@@ -89,6 +89,7 @@ each allow 10 requests per minute per IP address.
 | `POST /auth/login` | Public | JSON with `email` and `password` (1–128 characters) | `200` with `id`, `role`, and `full_name`. Sets both auth cookies. |
 | `POST /auth/refresh` | `refresh_token` cookie | Empty body | `204`. Replaces the `access_token` cookie. |
 | `GET /auth/me` | `access_token` cookie | — | `200` with `id`, `role`, and `full_name` |
+| `POST /auth/logout` | Current browser session | JSON object `{}` | `204`. Clears both cookies in the browser. |
 
 A duplicate registration email returns `409`. Invalid credentials or an
 invalid refresh cookie return `401`. The login and registration limits
@@ -250,6 +251,7 @@ HTTP(S) URLs or root-relative paths of up to 500 characters.
 | `POST /feedbacks` | JSON with `title`, `content`, `senderName`, `senderPhone`, `location`. Optional `imageUrl` and `status`. | `201` with the new feedback |
 | `GET /feedbacks` | — | `200` with feedback, newest first |
 | `GET /feedbacks/:id` | — | `200` with the feedback |
+| `GET /feedbacks/:id/images/:imageId` | Feedback ID and image ID | `200` with private `image/webp` bytes |
 | `PATCH /feedbacks/:id` | One or more creation fields | `200` with the updated feedback |
 | `DELETE /feedbacks/:id` | — | `204` |
 
@@ -263,8 +265,29 @@ minute returns 429. A retryable database conflict that persists returns
 `title` and `location` accept 1–255 characters, `content` accepts 1–16000,
 `senderName` accepts 1–150, and `senderPhone` accepts up to 40 before
 normalization. Feedback objects contain `id`, `title`, `content`,
-`imageUrl`, `senderName`, `senderPhone`, `location`, `status`,
+`imageUrl`, `imageUrls`, `senderName`, `senderPhone`, `location`, `status`,
 `createdAt`, and `updatedAt`.
+
+### Public feedback submission
+
+| Endpoint | Access | Input | Success |
+| --- | --- | --- | --- |
+| `POST /public/feedbacks` | Public | JSON or multipart with `title`, `content`, `senderName`, `senderPhone`, and `location`. Repeat the multipart `images` file field for multiple photos. | `201` with `id` and status `PENDING` |
+
+The public form sends a typed address or GPS coordinates as the `location`
+string. The API accepts up to 10 optional images. Each input and converted
+WebP must be smaller than 2 MiB (2,097,152 bytes). The API returns `413` for
+oversized files and `415` for unsupported image data. The same sender
+validation and duplicate limits apply, and the public endpoint also limits
+requests to 10 per minute per API client IP. Uploaded files are stored as
+WebP in the database and accessed through the private image endpoint.
+
+Apply the additive schema update to an existing database before deploying:
+
+~~~bash
+npx prisma db execute --file prisma/sql/add-feedback-images.sql
+npm run prisma:generate
+~~~
 
 ### Resolutions
 

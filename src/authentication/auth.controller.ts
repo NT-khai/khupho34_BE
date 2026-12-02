@@ -15,7 +15,12 @@ import {
 import { AuthGuard } from '@nestjs/passport';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
-import { getAuthCookie, setAuthCookie } from './auth-cookies.js';
+import { requireJson } from '../common/request-validation.js';
+import {
+  clearAuthCookies,
+  getAuthCookie,
+  setAuthCookie,
+} from './auth-cookies.js';
 import type { AuthUser } from './auth-payload.js';
 import { RegisterDto } from './auth.dto.js';
 import { AuthService } from './auth.service.js';
@@ -76,5 +81,16 @@ export class AuthController {
   @UseGuards(AuthGuard('jwt'))
   me(@Req() request: AuthenticatedRequest): AuthUser {
     return request.user;
+  }
+
+  @Post('logout')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Header('Cache-Control', 'no-store')
+  logout(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): void {
+    requireJson(request);
+    clearAuthCookies(response);
   }
 }

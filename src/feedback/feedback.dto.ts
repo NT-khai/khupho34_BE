@@ -6,17 +6,7 @@ import {
 } from '../common/resource-fields.js';
 import { feedbacks_status } from '../generated/prisma/enums.js';
 
-class FeedbackOptionsDto {
-  @IsOptional()
-  @WebResourceUrl()
-  imageUrl?: string | null;
-
-  @WhenProvided()
-  @IsEnum(feedbacks_status)
-  status?: feedbacks_status;
-}
-
-export class CreateFeedbackDto extends FeedbackOptionsDto {
+export class FeedbackSubmissionDto {
   @TrimmedText(255)
   title!: string;
 
@@ -33,7 +23,25 @@ export class CreateFeedbackDto extends FeedbackOptionsDto {
   location!: string;
 }
 
-export class UpdateFeedbackDto extends FeedbackOptionsDto {
+export class CreateFeedbackDto extends FeedbackSubmissionDto {
+  @IsOptional()
+  @WebResourceUrl()
+  imageUrl?: string | null;
+
+  @WhenProvided()
+  @IsEnum(feedbacks_status)
+  status?: feedbacks_status;
+}
+
+export class UpdateFeedbackDto {
+  @IsOptional()
+  @WebResourceUrl()
+  imageUrl?: string | null;
+
+  @WhenProvided()
+  @IsEnum(feedbacks_status)
+  status?: feedbacks_status;
+
   @WhenProvided()
   @TrimmedText(255)
   title?: string;

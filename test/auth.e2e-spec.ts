@@ -97,6 +97,9 @@ describe('Auth (e2e)', () => {
       .post('/auth/refresh')
       .send({ refresh_token: refreshCookie.slice('refresh_token='.length) })
       .expect(401);
+    await browser.post('/auth/logout').send({}).expect(204, '');
+    await browser.get('/auth/me').expect(401);
+    await browser.post('/auth/refresh').expect(401);
   });
 
   it('registers a user who can log in with the scrypt password hash', async () => {

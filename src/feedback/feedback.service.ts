@@ -16,14 +16,28 @@ import {
 import { Prisma, type feedbacks } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { rethrowRecordNotFound } from '../prisma/record-errors.js';
-import type { CreateFeedbackDto, UpdateFeedbackDto } from './feedback.dto.js';
+import type {
+  CreateFeedbackDto,
+  FeedbackSubmissionDto,
+  UpdateFeedbackDto,
+} from './feedback.dto.js';
+import { encodeFeedbackImage } from './feedback-images.js';
 
-function toResponse(feedback: feedbacks) {
+const includeImages = {
+  feedback_images: { select: { id: true }, orderBy: { id: 'asc' } },
+} as const satisfies Prisma.feedbacksInclude;
+
+function toResponse(
+  feedback: Prisma.feedbacksGetPayload<{ include: typeof includeImages }>,
+) {
   return {
     id: feedback.id.toString(),
     title: feedback.title,
     content: feedback.content,
     imageUrl: feedback.image_url,
+    imageUrls: feedback.feedback_images.map(
+      ({ id }) => '/feedbacks/' + feedback.id + '/images/' + id,
+    ),
     senderName: feedback.sender_name,
     senderPhone: feedback.sender_phone,
     location: feedback.location,
@@ -67,9 +81,18 @@ async function checkFeedbackSpam(
 export class FeedbackService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(input: CreateFeedbackDto) {
+  async submit(input: FeedbackSubmissionDto, files: { buffer: Buffer }[]) {
+    const feedback = await this.create(input, files);
+    return { id: feedback.id, status: feedback.status };
+  }
+
+  async create(input: CreateFeedbackDto, files: { buffer: Buffer }[] = []) {
     const senderName = normalizeSenderName(input.senderName);
     const senderPhone = normalizeSenderPhone(input.senderPhone);
+    const images: { data: Buffer<ArrayBuffer> }[] = [];
+    for (const { buffer } of files) {
+      images.push({ data: await encodeFeedbackImage(buffer) });
+    }
     const feedback = await this.withSpamTransaction(async (transaction) => {
       await checkFeedbackSpam(transaction, senderPhone, input);
       return transaction.feedbacks.create({
@@ -81,7 +104,9 @@ export class FeedbackService {
           sender_phone: senderPhone,
           location: input.location,
           status: input.status,
+          feedback_images: images.length ? { create: images } : undefined,
         },
+        include: includeImages,
       });
     });
     return toResponse(feedback);
@@ -90,6 +115,7 @@ export class FeedbackService {
   async list() {
     const feedbacks = await this.prisma.client.feedbacks.findMany({
       orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+      include: includeImages,
     });
     return feedbacks.map(toResponse);
   }
@@ -97,9 +123,19 @@ export class FeedbackService {
   async get(id: bigint) {
     const feedback = await this.prisma.client.feedbacks.findUnique({
       where: { id },
+      include: includeImages,
     });
     if (!feedback) throw new NotFoundException('Feedback not found.');
     return toResponse(feedback);
+  }
+
+  async getImage(feedbackId: bigint, imageId: bigint): Promise<Uint8Array> {
+    const image = await this.prisma.client.feedback_images.findUnique({
+      where: { id: imageId, feedback_id: feedbackId },
+      select: { data: true },
+    });
+    if (!image) throw new NotFoundException('Feedback image not found.');
+    return image.data;
   }
 
   async update(id: bigint, input: UpdateFeedbackDto) {
@@ -149,7 +185,11 @@ export class FeedbackService {
         )
       ) {
         return toResponse(
-          await this.prisma.client.feedbacks.update({ where, data }),
+          await this.prisma.client.feedbacks.update({
+            where,
+            data,
+            include: includeImages,
+          }),
         );
       }
       const feedback = await this.withSpamTransaction(async (transaction) => {
@@ -169,7 +209,11 @@ export class FeedbackService {
             id,
           );
         }
-        return transaction.feedbacks.update({ where, data });
+        return transaction.feedbacks.update({
+          where,
+          data,
+          include: includeImages,
+        });
       });
       return toResponse(feedback);
     } catch (error) {

@@ -6,6 +6,17 @@ const cookies = {
   refresh: { name: 'refresh_token', path: '/auth/refresh' },
 } as const;
 
+export function clearAuthCookies(response: Response): void {
+  for (const { name, path } of Object.values(cookies)) {
+    response.clearCookie(name, {
+      path,
+      httpOnly: true,
+      sameSite: 'strict',
+      secure: process.env.NODE_ENV === 'production',
+    });
+  }
+}
+
 export function setAuthCookie(
   response: Response,
   type: TokenType,

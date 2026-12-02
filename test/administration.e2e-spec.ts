@@ -37,6 +37,7 @@ describe('Feedback, resolutions, and banners (e2e)', () => {
     sender_phone: '+84912345678',
     location: feedbackInput.location,
     image_url: null,
+    feedback_images: [],
     status: 'PENDING',
   };
   const resolutionInput = {
@@ -132,6 +133,7 @@ describe('Feedback, resolutions, and banners (e2e)', () => {
       id: '1',
       senderPhone: '+84912345678',
       imageUrl: null,
+      imageUrls: [],
       status: 'PENDING',
     };
     feedbacks.create.mockResolvedValue(feedbackRecord);
