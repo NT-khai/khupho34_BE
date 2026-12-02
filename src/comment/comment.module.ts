@@ -8,5 +8,6 @@ import { CommentService } from './comment.service.js';
   imports: [AuthModule, PrismaModule],
   controllers: [CommentController],
   providers: [CommentService],
+  exports: [CommentService],
 })
 export class CommentModule {}

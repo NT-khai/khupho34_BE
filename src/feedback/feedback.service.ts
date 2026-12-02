@@ -84,6 +84,131 @@ export class FeedbackService {
     private readonly events: FeedbackNotifications,
   ) {}
 
+  async reverseGeocode(latRaw?: string, lonRaw?: string) {
+    const lat = Number(latRaw);
+    const lon = Number(lonRaw);
+    if (
+      !latRaw ||
+      !lonRaw ||
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lon) ||
+      lat < -90 ||
+      lat > 90 ||
+      lon < -180 ||
+      lon > 180
+    ) {
+      throw new BadRequestException('Provide valid lat and lon coordinates.');
+    }
+
+    type NominatimResponse = {
+      display_name?: string;
+      address?: Record<string, string | undefined>;
+    };
+
+    const formatAddress = (
+      addr: Record<string, string | undefined> | undefined,
+      fallback?: string,
+    ) => {
+      const a = addr ?? {};
+      const street = [
+        a.house_number,
+        a.road ?? a.pedestrian ?? a.footway ?? a.path,
+      ]
+        .filter(Boolean)
+        .join(' ');
+      const parts = [
+        street || a.amenity || a.building,
+        a.quarter ?? a.neighbourhood ?? a.hamlet ?? a.residential,
+        a.suburb ?? a.village ?? a.town,
+        a.city_district ?? a.county,
+        a.city ?? a.state ?? a.province,
+      ].filter((item): item is string => Boolean(item && item.trim()));
+
+      const uniqueParts = parts.filter(
+        (part, index) =>
+          parts.findIndex(
+            (candidate) => candidate.toLowerCase() === part.toLowerCase(),
+          ) === index,
+      );
+      return (uniqueParts.join(', ') || fallback || '').trim();
+    };
+
+    try {
+      const url = new URL('https://nominatim.openstreetmap.org/reverse');
+      url.searchParams.set('format', 'jsonv2');
+      url.searchParams.set('lat', lat.toFixed(6));
+      url.searchParams.set('lon', lon.toFixed(6));
+      url.searchParams.set('accept-language', 'vi');
+      url.searchParams.set('addressdetails', '1');
+
+      const response = await fetch(url, {
+        headers: {
+          'User-Agent': 'KhuPho34Portal/1.0',
+          'Accept-Language': 'vi',
+        },
+        signal: AbortSignal.timeout(5000),
+      });
+      if (response.ok) {
+        const data = (await response.json()) as NominatimResponse;
+        const address = formatAddress(data.address, data.display_name);
+        if (address) {
+          return { address: address.slice(0, 255) };
+        }
+      }
+    } catch {
+      // Fall through to secondary reverse geocoder.
+    }
+
+    try {
+      const fallbackUrl = new URL(
+        'https://api.bigdatacloud.net/data/reverse-geocode-client',
+      );
+      fallbackUrl.searchParams.set('latitude', lat.toFixed(6));
+      fallbackUrl.searchParams.set('longitude', lon.toFixed(6));
+      fallbackUrl.searchParams.set('localityLanguage', 'vi');
+      const fallbackResponse = await fetch(fallbackUrl, {
+        signal: AbortSignal.timeout(5000),
+      });
+      if (fallbackResponse.ok) {
+        const data = (await fallbackResponse.json()) as {
+          locality?: string;
+          city?: string;
+          principalSubdivision?: string;
+          localityInfo?: {
+            administrative?: { name?: string; order?: number }[];
+          };
+        };
+        const adminNames = (data.localityInfo?.administrative ?? [])
+          .slice()
+          .sort((a, b) => (b.order ?? 0) - (a.order ?? 0))
+          .map((item) => item.name)
+          .filter((name): name is string => Boolean(name && name.trim()));
+        const combined = [
+          data.locality,
+          data.city,
+          data.principalSubdivision,
+          ...adminNames,
+        ].filter((item): item is string => Boolean(item && item.trim()));
+        const unique = combined.filter(
+          (part, index) =>
+            combined.findIndex(
+              (candidate) => candidate.toLowerCase() === part.toLowerCase(),
+            ) === index,
+        );
+        const address = unique.slice(0, 4).join(', ').trim();
+        if (address) {
+          return { address: address.slice(0, 255) };
+        }
+      }
+    } catch {
+      // Handled below.
+    }
+
+    throw new ServiceUnavailableException(
+      'Could not resolve a street address from GPS.',
+    );
+  }
+
   async submit(input: FeedbackSubmissionDto, files: { buffer: Buffer }[]) {
     const senderName = normalizeSenderName(input.senderName);
     const senderPhone = normalizeSenderPhone(input.senderPhone);

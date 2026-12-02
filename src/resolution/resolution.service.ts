@@ -10,6 +10,7 @@ import type {
   CreateResolutionDto,
   UpdateResolutionDto,
 } from './resolution.dto.js';
+import { resolutionFileRoute } from './resolution-storage.js';
 
 function toResponse(resolution: resolutions) {
   return {
@@ -62,6 +63,50 @@ export class ResolutionService {
     });
     if (!resolution) throw new NotFoundException('Resolution not found.');
     return toResponse(resolution);
+  }
+
+  async assertPublicPdf(filename: string) {
+    const pdfUrl = '/' + resolutionFileRoute + '/' + filename;
+    const found = await this.prisma.client.resolutions.findFirst({
+      where: { pdf_url: pdfUrl },
+      select: { id: true },
+    });
+    if (!found) throw new NotFoundException('Resolution file not found.');
+  }
+
+  async like(id: bigint) {
+    return this.prisma.client.$transaction(async (transaction) => {
+      const existing = await transaction.resolutions.findUnique({
+        where: { id },
+        select: { id: true },
+      });
+      if (!existing) throw new NotFoundException('Resolution not found.');
+      const updated = await transaction.resolutions.update({
+        where: { id },
+        data: { likes_count: { increment: 1 } },
+        select: { id: true, likes_count: true },
+      });
+      return { id: updated.id.toString(), likesCount: updated.likes_count };
+    });
+  }
+
+  async unlike(id: bigint) {
+    return this.prisma.client.$transaction(async (transaction) => {
+      const existing = await transaction.resolutions.findUnique({
+        where: { id },
+        select: { id: true, likes_count: true },
+      });
+      if (!existing) throw new NotFoundException('Resolution not found.');
+      if (existing.likes_count === 0) {
+        return { id: existing.id.toString(), likesCount: 0 };
+      }
+      const updated = await transaction.resolutions.update({
+        where: { id },
+        data: { likes_count: { decrement: 1 } },
+        select: { id: true, likes_count: true },
+      });
+      return { id: updated.id.toString(), likesCount: updated.likes_count };
+    });
   }
 
   async update(id: bigint, input: UpdateResolutionDto) {

@@ -1,4 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import type { CreateCommentDto } from '../comment/comment.dto.js';
+import { CommentService } from '../comment/comment.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { postImageOrder } from '../post-images/post-image-order.js';
 import {
@@ -17,11 +19,27 @@ const postFields = {
   id: true,
   title: true,
   published_at: true,
+  created_at: true,
   thumbnail_url: true,
+  likes_count: true,
 } as const satisfies Prisma.postsSelect;
+
+const publicCommentFields = {
+  id: true,
+  post_id: true,
+  full_name: true,
+  content: true,
+  likes_count: true,
+  created_at: true,
+} as const satisfies Prisma.commentsSelect;
 
 const latestFirst: Prisma.postsOrderByWithRelationInput[] = [
   { published_at: 'desc' },
+  { id: 'desc' },
+];
+
+const commentsLatestFirst: Prisma.commentsOrderByWithRelationInput[] = [
+  { created_at: 'desc' },
   { id: 'desc' },
 ];
 
@@ -40,7 +58,22 @@ function toPost(post: Prisma.postsGetPayload<{ select: typeof postFields }>) {
     id: post.id.toString(),
     title: post.title,
     publishedAt: post.published_at,
+    createdAt: post.created_at,
     thumbnailUrl: post.thumbnail_url,
+    likesCount: post.likes_count,
+  };
+}
+
+function toPublicComment(
+  comment: Prisma.commentsGetPayload<{ select: typeof publicCommentFields }>,
+) {
+  return {
+    id: comment.id.toString(),
+    postId: comment.post_id.toString(),
+    fullName: comment.full_name,
+    content: comment.content,
+    likesCount: comment.likes_count,
+    createdAt: comment.created_at,
   };
 }
 
@@ -49,7 +82,27 @@ export class NewsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly images: PostImageStorage,
+    private readonly comments: CommentService,
   ) {}
+
+  async listBanners() {
+    const banners = await this.prisma.client.banners.findMany({
+      where: { status: 'active' },
+      select: {
+        id: true,
+        image_url: true,
+        link_url: true,
+        sort_order: true,
+      },
+      orderBy: [{ sort_order: 'asc' }, { id: 'desc' }],
+    });
+    return banners.map((banner) => ({
+      id: banner.id.toString(),
+      imageUrl: banner.image_url,
+      linkUrl: banner.link_url,
+      sortOrder: banner.sort_order,
+    }));
+  }
 
   async listCategories() {
     const categories = await this.prisma.client.categories.findMany({
@@ -59,31 +112,62 @@ export class NewsService {
     return categories.map(toCategory);
   }
 
-  async getCategory(slug: string) {
+  async getCategory(slug: string, rawQuery?: string, rawPage?: string) {
     const category = await this.prisma.client.categories.findUnique({
       where: { slug },
-      select: {
-        ...categoryFields,
-        posts: {
-          where: { published_at: { lte: new Date() } },
-          select: postFields,
-          orderBy: latestFirst,
-        },
-      },
+      select: { id: true, ...categoryFields },
     });
     if (!category) throw new NotFoundException('Category not found.');
-    return { ...toCategory(category), posts: category.posts.map(toPost) };
+
+    const query = rawQuery?.trim().slice(0, 120) ?? '';
+    const wherePosts: Prisma.postsWhereInput = {
+      category_id: category.id,
+      published_at: { lte: new Date() },
+      ...(query ? { title: { contains: query } } : {}),
+    };
+
+    const pageSize = 5;
+    const total = await this.prisma.client.posts.count({ where: wherePosts });
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const parsedPage = Number.parseInt(rawPage ?? '', 10);
+    const requestedPage =
+      Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
+    const page = Math.min(requestedPage, totalPages);
+
+    const posts = await this.prisma.client.posts.findMany({
+      where: wherePosts,
+      select: postFields,
+      orderBy: latestFirst,
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    });
+
+    return {
+      ...toCategory(category),
+      posts: posts.map(toPost),
+      page,
+      pageSize,
+      total,
+      totalPages,
+    };
   }
 
   async listLatestPosts() {
     const posts = await this.prisma.client.posts.findMany({
       where: { published_at: { lte: new Date() } },
-      select: { ...postFields, categories: { select: categoryFields } },
+      select: {
+        ...postFields,
+        content: true,
+        categories: { select: categoryFields },
+        _count: { select: { comments: true } },
+      },
       orderBy: latestFirst,
       take: 6,
     });
     return posts.map((post) => ({
       ...toPost(post),
+      content: post.content,
+      commentsCount: post._count.comments,
       category: toCategory(post.categories),
     }));
   }
@@ -96,6 +180,10 @@ export class NewsService {
         content: true,
         categories: { select: categoryFields },
         post_images: { select: { image_url: true }, orderBy: postImageOrder },
+        comments: {
+          select: publicCommentFields,
+          orderBy: commentsLatestFirst,
+        },
       },
     });
     if (!post) throw new NotFoundException('Post not found.');
@@ -104,13 +192,78 @@ export class NewsService {
       content: post.content,
       category: toCategory(post.categories),
       imageUrls: post.post_images.map((image) => image.image_url),
+      comments: post.comments.map(toPublicComment),
+    };
+  }
+
+  async likePost(id: bigint) {
+    const post = await this.prisma.client.$transaction(async (transaction) => {
+      const existing = await transaction.posts.findFirst({
+        where: { id, published_at: { lte: new Date() } },
+        select: { id: true },
+      });
+      if (!existing) throw new NotFoundException('Post not found.');
+      return transaction.posts.update({
+        where: { id },
+        data: { likes_count: { increment: 1 } },
+        select: { id: true, likes_count: true },
+      });
+    });
+    return { id: post.id.toString(), likesCount: post.likes_count };
+  }
+
+  async unlikePost(id: bigint) {
+    const post = await this.prisma.client.$transaction(async (transaction) => {
+      const existing = await transaction.posts.findFirst({
+        where: { id, published_at: { lte: new Date() } },
+        select: { id: true, likes_count: true },
+      });
+      if (!existing) throw new NotFoundException('Post not found.');
+      if (existing.likes_count === 0) return existing;
+      return transaction.posts.update({
+        where: { id },
+        data: { likes_count: { decrement: 1 } },
+        select: { id: true, likes_count: true },
+      });
+    });
+    return { id: post.id.toString(), likesCount: post.likes_count };
+  }
+
+  async listPostComments(id: bigint) {
+    const post = await this.prisma.client.posts.findFirst({
+      where: { id, published_at: { lte: new Date() } },
+      select: {
+        comments: {
+          select: publicCommentFields,
+          orderBy: commentsLatestFirst,
+        },
+      },
+    });
+    if (!post) throw new NotFoundException('Post not found.');
+    return post.comments.map(toPublicComment);
+  }
+
+  async createPostComment(id: bigint, input: CreateCommentDto) {
+    const published = await this.prisma.client.posts.findFirst({
+      where: { id, published_at: { lte: new Date() } },
+      select: { id: true },
+    });
+    if (!published) throw new NotFoundException('Post not found.');
+    const created = await this.comments.create(id, input);
+    return {
+      id: created.id,
+      postId: created.postId,
+      fullName: created.fullName,
+      content: created.content,
+      likesCount: created.likesCount,
+      createdAt: created.createdAt,
     };
   }
 
   async streamImage(filename: string) {
     const url = '/' + postImageFileRoute + '/' + filename;
     const client = this.prisma.client;
-    const [category, post] = await Promise.all([
+    const [category, post, banner] = await Promise.all([
       client.categories.findFirst({
         where: { logo_url: url },
         select: { id: true },
@@ -125,8 +278,12 @@ export class NewsService {
         },
         select: { id: true },
       }),
+      client.banners.findFirst({
+        where: { image_url: url, status: 'active' },
+        select: { id: true },
+      }),
     ]);
-    if (!category && !post)
+    if (!category && !post && !banner)
       throw new NotFoundException('Image file not found.');
     return this.images.stream(filename);
   }

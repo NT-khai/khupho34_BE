@@ -106,6 +106,14 @@ export class FeedbackController {
 export class PublicFeedbackController {
   constructor(private readonly feedbacks: FeedbackService) {}
 
+  @Get('reverse-geocode')
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  reverseGeocode(@Query('lat') lat?: string, @Query('lon') lon?: string) {
+    return this.feedbacks.reverseGeocode(lat, lon);
+  }
+
   @Post()
   @Header('Cache-Control', 'no-store')
   @UseGuards(ThrottlerGuard)

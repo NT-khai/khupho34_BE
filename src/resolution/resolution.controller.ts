@@ -19,6 +19,7 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { editorFile, readFileEditor, validateFileEditor } from '../common/file-editor.js';
 import { SuperAdminGuard } from '../authentication/super-admin.guard.js';
@@ -117,5 +118,52 @@ export class ResolutionFileController {
       type: 'application/pdf',
       disposition: 'attachment; filename="nghi-quyet.pdf"',
     });
+  }
+}
+
+@Controller('public/resolutions')
+export class PublicResolutionController {
+  constructor(
+    private readonly resolutions: ResolutionService,
+    private readonly storage: ResolutionStorage,
+  ) {}
+
+  @Get()
+  @Header('Cache-Control', 'no-store')
+  list() {
+    return this.resolutions.list();
+  }
+
+  @Get('files/:filename')
+  @Header('Cache-Control', 'no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async viewInline(@Param('filename') filename: string) {
+    await this.resolutions.assertPublicPdf(filename);
+    return new StreamableFile(await this.storage.stream(filename), {
+      type: 'application/pdf',
+      disposition: 'inline; filename="nghi-quyet.pdf"',
+    });
+  }
+
+  @Get(':id')
+  @Header('Cache-Control', 'no-store')
+  get(@Param('id', resourceId) id: bigint) {
+    return this.resolutions.get(id);
+  }
+
+  @Post(':id/like')
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  like(@Param('id', resourceId) id: bigint) {
+    return this.resolutions.like(id);
+  }
+
+  @Delete(':id/like')
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  unlike(@Param('id', resourceId) id: bigint) {
+    return this.resolutions.unlike(id);
   }
 }
