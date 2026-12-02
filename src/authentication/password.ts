@@ -1,4 +1,5 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { compare } from 'bcryptjs';
 
 const options = { N: 32_768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
 const hashLength = 64;
@@ -24,6 +25,13 @@ export async function verifyPassword(
   password: string,
   storedHash: string | undefined,
 ): Promise<boolean> {
+  if (storedHash && /^\$2[aby]\$/.test(storedHash)) {
+    return (
+      Buffer.byteLength(password) <= 72 &&
+      (await compare(password, storedHash).catch(() => false))
+    );
+  }
+
   const parts = storedHash?.match(/^scrypt:v1:([0-9a-f]{32}):([0-9a-f]{128})$/);
   const salt = parts ? Buffer.from(parts[1], 'hex') : dummySalt;
   const expected = parts ? Buffer.from(parts[2], 'hex') : dummyHash;
