@@ -7,6 +7,7 @@ import { BannerModule } from './banner/banner.module.js';
 import { CategoryModule } from './category/category.module.js';
 import { CommentModule } from './comment/comment.module.js';
 import { FeedbackModule } from './feedback/feedback.module.js';
+import { NewsModule } from './news/news.module.js';
 import { PostModule } from './post/post.module.js';
 import { PostImageModule } from './post-images/post-image.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -28,6 +29,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     BannerModule,
     PostModule,
     PostImageModule,
+    NewsModule,
     SpeechModule,
     // Distributed tracing, auto-correlated logs, request/job metrics, error
     // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com,

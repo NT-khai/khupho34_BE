@@ -12,5 +12,6 @@ import { PostImageStorage } from './post-image.storage.js';
   imports: [AuthModule, PrismaModule],
   controllers: [PostImageController, PostImageFileController],
   providers: [PostImageService, PostImageStorage],
+  exports: [PostImageStorage],
 })
 export class PostImageModule {}

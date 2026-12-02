@@ -245,6 +245,21 @@ The worker sends text to Microsoft's online Edge TTS service and requires
 outbound internet access. The API buffers the result in memory, returns it
 as a download, and keeps no database or disk copy.
 
+## Public news
+
+The frontend reads these endpoints without a session. The post endpoints
+only return articles whose publication date has passed.
+
+| Endpoint | Response |
+| --- | --- |
+| GET /public/news/categories | Category names, slugs, and optional logo URLs |
+| GET /public/news/categories/:slug | Category and its published article summaries |
+| GET /public/news/posts | Up to six of the newest published articles |
+| GET /public/news/categories/:slug/posts/:id | Published article, category, and ordered image URLs |
+| GET /public/news/images/:filename | WebP referenced by a category logo or published article |
+
+The administrative endpoints retain their SUPER_ADMIN requirement.
+
 ## Run tests
 
 ```bash
