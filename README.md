@@ -160,6 +160,53 @@ POST_IMAGE_UPLOAD_DIR to a persistent directory in a deployment.
 Read the converted bytes from the returned imageUrl. Deleting a gallery
 record leaves the underlying file available to other posts that reference it.
 
+## Comment management
+
+All comment endpoints require the access cookie of a current SUPER_ADMIN.
+Post and comment IDs are decimal strings.
+
+| Endpoint | Input | Success |
+| --- | --- | --- |
+| POST /posts/:postId/comments | JSON with fullName, phone and content | 201 with the new comment |
+| GET /posts/:postId/comments | | 200 with the comments, newest first |
+| GET /posts/:postId/comments/:commentId | | 200 with the comment |
+| PATCH /posts/:postId/comments/:commentId | JSON with one or more of fullName, phone and content | 200 with the updated comment |
+| DELETE /posts/:postId/comments/:commentId | | 204 |
+
+Names support Unicode letters and ordinary name separators. The API rejects
+numeric names, other symbols and names made from a single repeated letter.
+Valid Vietnamese phone numbers are stored in +84 format. For each post and
+phone number, matching content within 10 minutes returns 409, and a fourth
+comment within one minute returns 429.
+
+## Feedback, resolution, and banner management
+
+All endpoints in this section require the access cookie of a current
+SUPER_ADMIN. Each resource supports POST and GET on its collection path,
+and GET, PATCH, and DELETE on its path with a decimal ID. Creation returns
+201, reading and updating return 200, and deletion returns 204.
+
+| Collection | Required fields on create | Optional fields |
+| --- | --- | --- |
+| /feedbacks | title, content, senderName, senderPhone, location | imageUrl, status |
+| /resolutions | title, pdfUrl | issuedAt |
+| /banners | imageUrl | linkUrl, status, sortOrder |
+
+Send at least one editable field on PATCH. Use null to clear a feedback
+imageUrl or banner linkUrl. Image, PDF, and destination fields accept
+HTTP(S) URLs or root-relative paths.
+
+Feedback status is PENDING, PROCESSING, or RESOLVED and starts as PENDING
+by default. The API applies the same name and Vietnamese phone validation
+as comments. The same phone, title, content, and location within 10 minutes
+returns 409. A fourth feedback submission from the same phone within one
+minute returns 429. The list is newest first.
+
+Resolution issuedAt accepts an ISO date or a timestamp with a timezone.
+The database supplies the current time when it is omitted. Resolutions
+are listed by issuance date, newest first. Banner status is active or off,
+with active as the default. Banners are listed by ascending sortOrder.
+
 ## Image conversion
 
 Call convertImageToWebp in src/common/image.ts with the image bytes. It returns

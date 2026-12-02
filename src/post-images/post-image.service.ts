@@ -7,9 +7,10 @@ import {
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import { convertImageToWebp } from '../common/image.js';
+import { maxUnsignedInt } from '../common/resource-fields.js';
 import { Prisma, type post_images } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { maxSortOrder, type UpdatePostImageDto } from './post-image.dto.js';
+import type { UpdatePostImageDto } from './post-image.dto.js';
 import { postImageOrder } from './post-image-order.js';
 import { PostImageStorage, postImageFileRoute } from './post-image.storage.js';
 
@@ -94,7 +95,7 @@ export class PostImageService {
                 data: {
                   post_id: postId,
                   image_url: '/' + postImageFileRoute + '/' + filename,
-                  sort_order: Math.min(maxSortOrder, lastOrder + index + 1),
+                  sort_order: Math.min(maxUnsignedInt, lastOrder + index + 1),
                 },
               }),
             );
