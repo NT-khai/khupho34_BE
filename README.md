@@ -38,6 +38,21 @@ for your `khupho` database. The Prisma schema was introspected from the existing
 database. Run `npx prisma db pull` to refresh it and `npm run prisma:generate`
 to regenerate the client. Build and development start scripts generate it automatically.
 
+## Authentication
+
+Set `JWT_SECRET` in `.env` to a randomly generated secret of at least 32
+bytes. For an existing database that only supports the `SUPER_ADMIN` role,
+run `npx prisma db execute --file prisma/sql/add-user-role.sql` once to add
+the `USER` role used by public registration.
+
+| Method | Path | Input |
+| --- | --- | --- |
+| POST | `/auth/register` | JSON with `fullName`, `email`, and `password` (12–128 characters) |
+| POST | `/auth/login` | JSON with `email` and `password` |
+| GET | `/auth/me` | `Authorization: Bearer <accessToken>` |
+
+Login returns an access token valid for 15 minutes and the user's profile.
+
 ```bash
 # development
 $ npm run start

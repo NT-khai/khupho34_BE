@@ -106,7 +106,7 @@ model users {
   full_name     String     @db.VarChar(100)
   email         String     @unique(map: "email")
   password_hash String     @db.VarChar(255)
-  role          users_role @default(SUPER_ADMIN)
+  role          users_role @default(USER)
   created_at    DateTime   @default(now()) @db.Timestamp(0)
   updated_at    DateTime   @default(now()) @db.Timestamp(0)
   posts         posts[]
@@ -114,6 +114,7 @@ model users {
 
 enum users_role {
   SUPER_ADMIN
+  USER
 }
 
 enum feedbacks_status {
