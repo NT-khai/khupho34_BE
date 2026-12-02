@@ -4,6 +4,7 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AuthModule } from './authentication/auth.module.js';
 import { CategoryModule } from './category/category.module.js';
+import { CommentModule } from './comment/comment.module.js';
 import { PostModule } from './post/post.module.js';
 import { PostImageModule } from './post-images/post-image.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -17,6 +18,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthModule,
     UserModule,
     CategoryModule,
+    CommentModule,
     PostModule,
     PostImageModule,
     // Distributed tracing, auto-correlated logs, request/job metrics, error

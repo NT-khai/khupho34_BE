@@ -160,6 +160,25 @@ POST_IMAGE_UPLOAD_DIR to a persistent directory in a deployment.
 Read the converted bytes from the returned imageUrl. Deleting a gallery
 record leaves the underlying file available to other posts that reference it.
 
+## Comment management
+
+All comment endpoints require the access cookie of a current SUPER_ADMIN.
+Post and comment IDs are decimal strings.
+
+| Endpoint | Input | Success |
+| --- | --- | --- |
+| POST /posts/:postId/comments | JSON with fullName, phone and content | 201 with the new comment |
+| GET /posts/:postId/comments | | 200 with the comments, newest first |
+| GET /posts/:postId/comments/:commentId | | 200 with the comment |
+| PATCH /posts/:postId/comments/:commentId | JSON with one or more of fullName, phone and content | 200 with the updated comment |
+| DELETE /posts/:postId/comments/:commentId | | 204 |
+
+Names support Unicode letters and ordinary name separators. The API rejects
+numeric names, other symbols and names made from a single repeated letter.
+Valid Vietnamese phone numbers are stored in +84 format. For each post and
+phone number, matching content within 10 minutes returns 409, and a fourth
+comment within one minute returns 429.
+
 ## Image conversion
 
 Call convertImageToWebp in src/common/image.ts with the image bytes. It returns
