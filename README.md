@@ -49,6 +49,30 @@ $ npm run start:dev
 $ npm run start:prod
 ```
 
+## Authentication
+
+Set `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` to two different values in
+`.env`. Each secret requires at least 32 bytes. Generate each value with
+`node -p "require('node:crypto').randomBytes(32).toString('hex')"`.
+The `users.password_hash` column must contain bcrypt hashes.
+
+| Endpoint | Input | Response |
+| --- | --- | --- |
+| `POST /auth/login` | `application/json` with `email` and `password` | `200` with `id`, `role`, and `full_name`. Sets both auth cookies. |
+| `POST /auth/refresh` | `refresh_token` cookie, empty body | `204`. Replaces the `access_token` cookie. |
+| `GET /auth/me` | `access_token` cookie | `200` with `id`, `role`, and `full_name` |
+
+Both cookies use `HttpOnly` and `SameSite=Strict`. The refresh cookie is scoped
+to `/auth/refresh`. In production (`NODE_ENV=production`), both cookies use
+`Secure`, so serve the API over HTTPS. Browser clients can call the API through
+the same origin to have cookies handled automatically. Existing clients using
+Bearer headers or refresh tokens in JSON need to sign in again using cookies.
+
+The access token expires after 15 minutes. The refresh token is reusable until
+it expires after 7 days. Refresh reads the current user from MySQL before
+issuing a new access token. JWTs store `id` as a string to preserve the full
+range of MySQL `BIGINT UNSIGNED`.
+
 ## Run tests
 
 ```bash
