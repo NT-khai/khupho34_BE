@@ -25,6 +25,7 @@ model categories {
   id         BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
   name       String   @unique(map: "name") @db.VarChar(150)
   slug       String   @unique(map: "slug") @db.VarChar(150)
+  logo_url   String?  @db.VarChar(500)
   created_at DateTime @default(now()) @db.Timestamp(0)
   updated_at DateTime @default(now()) @db.Timestamp(0)
   posts      posts[]

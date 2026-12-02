@@ -78,6 +78,24 @@ it expires after 7 days. Refresh and `/auth/me` load the current user from
 MySQL. JWTs store `id` as a string to preserve the full
 range of MySQL `BIGINT UNSIGNED`.
 
+## User management
+
+All management endpoints require the access cookie of a current
+SUPER_ADMIN. An invalid session returns 401. A signed-in user without that
+role receives 403.
+
+| Endpoint | Input | Success |
+| --- | --- | --- |
+| POST /users | JSON with fullName, email, password, and optional role (defaults to USER) | 201 with the new user |
+| GET /users | | 200 with the user list |
+| GET /users/:id | | 200 with the user |
+| PATCH /users/:id | JSON with one or more of fullName, email, password, and role | 200 with the updated user |
+| DELETE /users/:id | | 204 |
+
+User IDs are decimal strings. Responses include id, fullName, email, role,
+createdAt, and updatedAt. A missing user returns 404 and a duplicate email
+returns 409.
+
 ## Run tests
 
 ```bash
