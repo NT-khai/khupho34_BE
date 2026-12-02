@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -10,12 +11,16 @@ import {
   Patch,
   Post,
   Req,
+  StreamableFile,
+  UploadedFile,
+  UseInterceptors,
   UseGuards,
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import type { Request } from 'express';
+import { editorFile, readFileEditor, validateFileEditor } from '../common/file-editor.js';
 import { SuperAdminGuard } from '../authentication/super-admin.guard.js';
 import {
   requireJson,
@@ -23,8 +28,10 @@ import {
 } from '../common/request-validation.js';
 import { CreateResolutionDto, UpdateResolutionDto } from './resolution.dto.js';
 import { ResolutionService } from './resolution.service.js';
+import { maxResolutionBytes, resolutionFileRoute, ResolutionStorage } from './resolution-storage.js';
 
 const resourceId = new UnsignedBigIntIdPipe('resolution');
+const pdfEditor = editorFile(maxResolutionBytes);
 
 @Controller('resolutions')
 @UseGuards(AuthGuard('jwt'), SuperAdminGuard)
@@ -36,7 +43,28 @@ const resourceId = new UnsignedBigIntIdPipe('resolution');
   }),
 )
 export class ResolutionController {
-  constructor(private readonly resolutions: ResolutionService) {}
+  constructor(private readonly resolutions: ResolutionService, private readonly storage: ResolutionStorage) {}
+
+  @Post('editor')
+  @Header('Cache-Control', 'no-store')
+  @UseInterceptors(pdfEditor)
+  createFromEditor(@Req() request: Request, @Body('payload') payload: unknown, @UploadedFile() file?: { buffer: Buffer }) {
+    const input = readFileEditor(request, payload, 'pdfUrl');
+    if (!file) throw new BadRequestException('Choose a PDF file.');
+    return this.storage.withPdf(file, async (url) =>
+      this.resolutions.create(await validateFileEditor({ ...input, pdfUrl: url }, CreateResolutionDto)),
+    );
+  }
+
+  @Patch(':id/editor')
+  @Header('Cache-Control', 'no-store')
+  @UseInterceptors(pdfEditor)
+  updateFromEditor(@Req() request: Request, @Param('id', resourceId) id: bigint, @Body('payload') payload: unknown, @UploadedFile() file?: { buffer: Buffer }) {
+    const input = readFileEditor(request, payload, 'pdfUrl');
+    return this.storage.withPdf(file, async (url) =>
+      this.resolutions.update(id, await validateFileEditor({ ...input, pdfUrl: url }, UpdateResolutionDto)),
+    );
+  }
 
   @Post()
   @Header('Cache-Control', 'no-store')
@@ -73,5 +101,21 @@ export class ResolutionController {
   @Header('Cache-Control', 'no-store')
   async remove(@Param('id', resourceId) id: bigint): Promise<void> {
     await this.resolutions.remove(id);
+  }
+}
+
+@Controller(resolutionFileRoute)
+@UseGuards(AuthGuard('jwt'), SuperAdminGuard)
+export class ResolutionFileController {
+  constructor(private readonly storage: ResolutionStorage) {}
+
+  @Get(':filename')
+  @Header('Cache-Control', 'no-store')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async download(@Param('filename') filename: string) {
+    return new StreamableFile(await this.storage.stream(filename), {
+      type: 'application/pdf',
+      disposition: 'attachment; filename="nghi-quyet.pdf"',
+    });
   }
 }

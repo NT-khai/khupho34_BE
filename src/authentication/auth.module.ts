@@ -18,6 +18,6 @@ import { LocalStrategy } from './strategies/local.strategy.js';
   ],
   controllers: [AuthController],
   providers: [AuthService, LocalStrategy, JwtStrategy, SuperAdminGuard],
-  exports: [SuperAdminGuard],
+  exports: [AuthService, JwtModule, SuperAdminGuard],
 })
 export class AuthModule {}

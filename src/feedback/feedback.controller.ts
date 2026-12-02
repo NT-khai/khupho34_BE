@@ -9,6 +9,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
   StreamableFile,
   UploadedFiles,
@@ -24,10 +25,10 @@ import type { Request } from 'express';
 import { SuperAdminGuard } from '../authentication/super-admin.guard.js';
 import {
   requireJson,
+  parseUnsignedBigIntId,
   UnsignedBigIntIdPipe,
 } from '../common/request-validation.js';
 import {
-  CreateFeedbackDto,
   FeedbackSubmissionDto,
   UpdateFeedbackDto,
 } from './feedback.dto.js';
@@ -52,17 +53,16 @@ const imageId = new UnsignedBigIntIdPipe('feedback image');
 export class FeedbackController {
   constructor(private readonly feedbacks: FeedbackService) {}
 
-  @Post()
-  @Header('Cache-Control', 'no-store')
-  create(@Req() request: Request, @Body() input: CreateFeedbackDto) {
-    requireJson(request);
-    return this.feedbacks.create(input);
-  }
-
   @Get()
   @Header('Cache-Control', 'no-store')
   list() {
     return this.feedbacks.list();
+  }
+
+  @Get('notifications')
+  @Header('Cache-Control', 'no-store')
+  notifications(@Query('after') after: string = '0') {
+    return this.feedbacks.notifications(after === '0' ? 0n : parseUnsignedBigIntId(after, 'feedback'));
   }
 
   @Get(':id')

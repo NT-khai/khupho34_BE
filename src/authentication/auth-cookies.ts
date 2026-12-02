@@ -33,7 +33,7 @@ export function setAuthCookie(
 }
 
 export function getAuthCookie(
-  request: Request,
+  request: Pick<Request, 'headers'>,
   type: TokenType,
 ): string | null {
   const prefix = `${cookies[type].name}=`;

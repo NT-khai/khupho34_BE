@@ -23,16 +23,6 @@ export class FeedbackSubmissionDto {
   location!: string;
 }
 
-export class CreateFeedbackDto extends FeedbackSubmissionDto {
-  @IsOptional()
-  @WebResourceUrl()
-  imageUrl?: string | null;
-
-  @WhenProvided()
-  @IsEnum(feedbacks_status)
-  status?: feedbacks_status;
-}
-
 export class UpdateFeedbackDto {
   @IsOptional()
   @WebResourceUrl()

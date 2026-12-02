@@ -28,11 +28,8 @@ import {
   UnsignedBigIntIdPipe,
 } from '../common/request-validation.js';
 import { UpdatePostImageDto } from './post-image.dto.js';
-import {
-  maxImageBytes,
-  maxImagesPerUpload,
-  PostImageService,
-} from './post-image.service.js';
+import { PostImageService } from './post-image.service.js';
+import { maxImageBytes, maxImagesPerUpload } from './post-image-upload.js';
 import { PostImageStorage, postImageFileRoute } from './post-image.storage.js';
 
 const postId = new UnsignedBigIntIdPipe('post');

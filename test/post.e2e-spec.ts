@@ -1,11 +1,13 @@
 import type { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
+import sharp from 'sharp';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { vi } from 'vitest';
 import { getTokenSecret } from '../src/authentication/auth.config.js';
 import { Prisma, users_role } from '../src/generated/prisma/client.js';
+import { PostImageStorage } from '../src/post-images/post-image.storage.js';
 import { PostModule } from '../src/post/post.module.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 
@@ -66,6 +68,8 @@ describe('Post management (e2e)', () => {
     createMany: vi.fn(),
     findMany: vi.fn(),
   };
+  const storage = { save: vi.fn(), remove: vi.fn() };
+  const fileRoute = '/uploads/post-images/';
   const transaction = vi.fn(
     async (
       work: (client: {
@@ -79,6 +83,8 @@ describe('Post management (e2e)', () => {
     const module = await Test.createTestingModule({ imports: [PostModule] })
       .overrideProvider(PrismaService)
       .useValue({ client: { users, posts, $transaction: transaction } })
+      .overrideProvider(PostImageStorage)
+      .useValue(storage)
       .compile();
     app = module.createNestApplication();
     await app.init();
@@ -108,6 +114,8 @@ describe('Post management (e2e)', () => {
       http.get(path),
       http.patch(path).send({ title: 'Updated' }),
       http.delete(path),
+      http.post('/posts/editor').field('payload', '{}'),
+      http.patch(path + '/editor').field('payload', '{}'),
     ];
     await Promise.all(routes().map((route) => route.expect(401)));
     users.findUnique.mockResolvedValue({ ...caller, role: users_role.USER });
@@ -118,6 +126,85 @@ describe('Post management (e2e)', () => {
       expect(method).not.toHaveBeenCalled();
     }
     expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('converts newly selected images and saves the selected cover with the post', async () => {
+    const http = request(app.getHttpServer());
+    const source = sharp({
+      create: { width: 2, height: 2, channels: 3, background: 'red' },
+    });
+    const png = await source.clone().png().toBuffer();
+    const jpg = await source.jpeg().toBuffer();
+    storage.save
+      .mockResolvedValueOnce('a.webp')
+      .mockResolvedValueOnce('b.webp');
+    posts.create.mockImplementationOnce(({ data }) => ({
+      ...record,
+      thumbnail_url: data.thumbnail_url,
+      post_images: data.post_images.create,
+    }));
+    const response = await http
+      .post('/posts/editor')
+      .set('Cookie', accessCookie)
+      .set('X-Requested-With', 'XMLHttpRequest')
+      .field(
+        'payload',
+        JSON.stringify({
+          title: record.title,
+          content: record.content,
+          categoryId: '2',
+          gallery: [0, 1],
+          cover: 1,
+        }),
+      )
+      .attach('images', png, 'one.png')
+      .attach('images', jpg, 'two.jpg')
+      .expect(201);
+    expect(response.body.thumbnailUrl).toBe(fileRoute + 'b.webp');
+    expect(response.body.imageUrls).toEqual([
+      fileRoute + 'a.webp',
+      fileRoute + 'b.webp',
+    ]);
+    expect(
+      storage.save.mock.calls.map(([bytes]) => bytes.toString('ascii', 12, 16)),
+    ).toEqual(['VP8L', 'VP8 ']);
+  });
+
+  it('validates existing image ownership and removes staged files when saving fails', async () => {
+    const http = request(app.getHttpServer());
+    const image = await sharp({
+      create: { width: 2, height: 2, channels: 3, background: 'red' },
+    })
+      .png()
+      .toBuffer();
+    posts.findUnique.mockResolvedValue({
+      ...record,
+      post_images: storedImages,
+    });
+    await http
+      .patch(path + '/editor')
+      .set('Cookie', accessCookie)
+      .set('X-Requested-With', 'XMLHttpRequest')
+      .field('payload', JSON.stringify({ gallery: ['/different-post.webp'] }))
+      .expect(400);
+    expect(storage.save).not.toHaveBeenCalled();
+    expect(posts.update).not.toHaveBeenCalled();
+
+    storage.save.mockResolvedValueOnce('staged.webp');
+    posts.update.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('Missing category', {
+        code: 'P2003',
+        clientVersion: 'test',
+      }),
+    );
+    await http
+      .patch(path + '/editor')
+      .set('Cookie', accessCookie)
+      .set('X-Requested-With', 'XMLHttpRequest')
+      .field('payload', JSON.stringify({ gallery: [gallery[0], 0], cover: 0 }))
+      .attach('images', image, 'replacement.png')
+      .expect(409);
+    expect(storage.remove).toHaveBeenCalledWith('staged.webp');
   });
 
   it('creates, lists, reads, updates, and deletes posts and saves gallery order', async () => {

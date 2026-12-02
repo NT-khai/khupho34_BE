@@ -17,11 +17,11 @@ import { Prisma, type feedbacks } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { rethrowRecordNotFound } from '../prisma/record-errors.js';
 import type {
-  CreateFeedbackDto,
   FeedbackSubmissionDto,
   UpdateFeedbackDto,
 } from './feedback.dto.js';
 import { encodeFeedbackImage } from './feedback-images.js';
+import { FeedbackNotifications } from './feedback-notifications.js';
 
 const includeImages = {
   feedback_images: { select: { id: true }, orderBy: { id: 'asc' } },
@@ -79,14 +79,12 @@ async function checkFeedbackSpam(
 
 @Injectable()
 export class FeedbackService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly events: FeedbackNotifications,
+  ) {}
 
   async submit(input: FeedbackSubmissionDto, files: { buffer: Buffer }[]) {
-    const feedback = await this.create(input, files);
-    return { id: feedback.id, status: feedback.status };
-  }
-
-  async create(input: CreateFeedbackDto, files: { buffer: Buffer }[] = []) {
     const senderName = normalizeSenderName(input.senderName);
     const senderPhone = normalizeSenderPhone(input.senderPhone);
     const images: { data: Buffer<ArrayBuffer> }[] = [];
@@ -99,17 +97,29 @@ export class FeedbackService {
         data: {
           title: input.title,
           content: input.content,
-          image_url: input.imageUrl,
           sender_name: senderName,
           sender_phone: senderPhone,
           location: input.location,
-          status: input.status,
           feedback_images: images.length ? { create: images } : undefined,
         },
-        include: includeImages,
+        select: { id: true, status: true },
       });
     });
-    return toResponse(feedback);
+    this.events.feedbackCreated();
+    return { id: feedback.id.toString(), status: feedback.status };
+  }
+
+  async notifications(after: bigint) {
+    const feedbacks = this.prisma.client.feedbacks;
+    const [items, unread] = await Promise.all([
+      feedbacks.findMany({
+        select: { id: true, title: true, created_at: true },
+        orderBy: { id: 'desc' },
+        take: 10,
+      }),
+      feedbacks.count({ where: { id: { gt: after } } }),
+    ]);
+    return { unread, items: items.map(({ id, title, created_at }) => ({ id: id.toString(), title, createdAt: created_at })) };
   }
 
   async list() {

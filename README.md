@@ -166,6 +166,8 @@ An invalid session returns 401 and a signed-in user without the role receives 40
 | GET /posts/:id | | 200 with the post |
 | PATCH /posts/:id | JSON with one or more editable fields | 200 with the updated post |
 | DELETE /posts/:id | | 204 |
+| POST /posts/editor | Multipart post metadata and selected images | 201 with the new post |
+| PATCH /posts/:id/editor | Multipart post edits and selected images | 200 with the updated post |
 
 Post, category, and author IDs use decimal strings. On creation, authorId
 defaults to the signed-in administrator. Use null to clear the author or
@@ -178,6 +180,18 @@ text. `thumbnailUrl` accepts up to 500 characters, and `imageUrls` is an
 array of URL strings of up to 500 characters each. Post objects contain
 `id`, `categoryId`, `authorId`, `title`, `content`, `thumbnailUrl`,
 `imageUrls`, `likesCount`, `publishedAt`, `createdAt`, and `updatedAt`.
+
+The editor endpoints require `X-Requested-With: XMLHttpRequest`. Send
+post fields as a JSON string in `payload` and repeat the multipart
+`images` field for each new file. Up to 10 new files can be attached per
+request, with a 2 MiB limit per input image and per converted WebP.
+
+Use `gallery` to specify image order and `cover` for the thumbnail. A
+new image is referenced by its zero-based index in the uploaded files.
+When editing, a URL already on the same post can identify a retained image.
+Omit a media field on PATCH to leave it as is, send `gallery: []` to clear
+the album, or send `cover: null` to clear the thumbnail. For two new files,
+the media portion of the payload can be `"gallery": [0, 1], "cover": 1`.
 
 ## Post image management
 

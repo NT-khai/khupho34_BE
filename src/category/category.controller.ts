@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -10,12 +11,17 @@ import {
   Patch,
   Post,
   Req,
+  UploadedFile,
+  UseInterceptors,
   UseGuards,
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import type { Request } from 'express';
+import { editorFile, readFileEditor, validateFileEditor } from '../common/file-editor.js';
+import { PostImageStorage } from '../post-images/post-image.storage.js';
+import { maxImageBytes, type PostImageUpload, withPostImageUploads } from '../post-images/post-image-upload.js';
 import { SuperAdminGuard } from '../authentication/super-admin.guard.js';
 import {
   requireJson,
@@ -25,6 +31,7 @@ import { CreateCategoryDto, UpdateCategoryDto } from './category.dto.js';
 import { CategoryService } from './category.service.js';
 
 const categoryId = new UnsignedBigIntIdPipe('category');
+const imageEditor = editorFile(maxImageBytes);
 
 @Controller('categories')
 @UseGuards(AuthGuard('jwt'), SuperAdminGuard)
@@ -36,7 +43,31 @@ const categoryId = new UnsignedBigIntIdPipe('category');
   }),
 )
 export class CategoryController {
-  constructor(private readonly categories: CategoryService) {}
+  constructor(private readonly categories: CategoryService, private readonly storage: PostImageStorage) {}
+
+  @Post('editor')
+  @Header('Cache-Control', 'no-store')
+  @UseInterceptors(imageEditor)
+  createFromEditor(@Req() request: Request, @Body('payload') payload: unknown, @UploadedFile() file?: PostImageUpload) {
+    const input = readFileEditor(request, payload, 'logoUrl');
+    return withPostImageUploads(this.storage, file ? [file] : [], async ([url]) =>
+      this.categories.create(await validateFileEditor({ ...input, logoUrl: url }, CreateCategoryDto)),
+    );
+  }
+
+  @Patch(':id/editor')
+  @Header('Cache-Control', 'no-store')
+  @UseInterceptors(imageEditor)
+  updateFromEditor(@Req() request: Request, @Param('id', categoryId) id: bigint, @Body('payload') payload: unknown, @UploadedFile() file?: PostImageUpload) {
+    const input = readFileEditor(request, payload, 'logoUrl');
+    const { removeFile, ...fields } = input;
+    if (removeFile !== undefined && (removeFile !== true || file)) {
+      throw new BadRequestException('Choose a replacement logo or remove the current one.');
+    }
+    return withPostImageUploads(this.storage, file ? [file] : [], async ([url]) =>
+      this.categories.update(id, await validateFileEditor({ ...fields, logoUrl: removeFile ? null : url }, UpdateCategoryDto)),
+    );
+  }
 
   @Post()
   @Header('Cache-Control', 'no-store')

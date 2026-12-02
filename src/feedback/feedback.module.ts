@@ -6,10 +6,11 @@ import {
   PublicFeedbackController,
 } from './feedback.controller.js';
 import { FeedbackService } from './feedback.service.js';
+import { FeedbackNotifications } from './feedback-notifications.js';
 
 @Module({
   imports: [AuthModule, PrismaModule],
   controllers: [FeedbackController, PublicFeedbackController],
-  providers: [FeedbackService],
+  providers: [FeedbackService, FeedbackNotifications],
 })
 export class FeedbackModule {}
