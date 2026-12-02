@@ -1,7 +1,7 @@
 import { Transform } from 'class-transformer';
 import { IsInt, IsString, Length, Max, Min, ValidateIf } from 'class-validator';
 
-export const maxSortOrder = 4_294_967_295;
+import { maxUnsignedInt } from '../common/resource-fields.js';
 
 export class UpdatePostImageDto {
   @ValidateIf((_, value) => value !== undefined)
@@ -13,6 +13,6 @@ export class UpdatePostImageDto {
   @ValidateIf((_, value) => value !== undefined)
   @IsInt()
   @Min(0)
-  @Max(maxSortOrder)
+  @Max(maxUnsignedInt)
   sortOrder?: number;
 }

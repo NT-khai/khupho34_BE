@@ -3,11 +3,14 @@ import { createObserveModule } from '@nestjs/observe';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AuthModule } from './authentication/auth.module.js';
+import { BannerModule } from './banner/banner.module.js';
 import { CategoryModule } from './category/category.module.js';
 import { CommentModule } from './comment/comment.module.js';
+import { FeedbackModule } from './feedback/feedback.module.js';
 import { PostModule } from './post/post.module.js';
 import { PostImageModule } from './post-images/post-image.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { ResolutionModule } from './resolution/resolution.module.js';
 import { UserModule } from './user/user.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
@@ -19,6 +22,9 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     UserModule,
     CategoryModule,
     CommentModule,
+    FeedbackModule,
+    ResolutionModule,
+    BannerModule,
     PostModule,
     PostImageModule,
     // Distributed tracing, auto-correlated logs, request/job metrics, error

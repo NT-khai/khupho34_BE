@@ -1,27 +1,25 @@
 import {
   BadRequestException,
-  ConflictException,
-  HttpException,
-  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, type comments } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
-  normalizeCommentName,
-  normalizeCommentPhone,
-  parseCommentPhone,
-} from './comment-input.js';
+  comparisonText,
+  duplicateSubmissionWindowMs,
+  enforceSubmissionLimits,
+  normalizeSenderName,
+  normalizeSenderPhone,
+  parseSenderPhone,
+  senderPhoneVariants,
+} from '../common/submission-validation.js';
 import type { CreateCommentDto, UpdateCommentDto } from './comment.dto.js';
 
 const commentOrder: Prisma.commentsOrderByWithRelationInput[] = [
   { created_at: 'desc' },
   { id: 'desc' },
 ];
-const minuteMs = 60_000;
-const duplicateWindowMs = 10 * minuteMs;
-const maxCommentsPerMinute = 3;
 
 function toResponse(comment: comments) {
   return {
@@ -34,10 +32,6 @@ function toResponse(comment: comments) {
     createdAt: comment.created_at,
     updatedAt: comment.updated_at,
   };
-}
-
-function comparisonText(content: string): string {
-  return content.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase();
 }
 
 async function lockPost(transaction: Prisma.TransactionClient, postId: bigint) {
@@ -68,30 +62,20 @@ async function checkCommentSpam(
   const recent = await transaction.comments.findMany({
     where: {
       post_id: postId,
-      phone: { in: [phone, '0' + phone.slice(3)] },
+      phone: { in: senderPhoneVariants(phone) },
       id: currentId === undefined ? undefined : { not: currentId },
-      created_at: { gte: new Date(now - duplicateWindowMs) },
+      created_at: { gte: new Date(now - duplicateSubmissionWindowMs) },
     },
     select: { content: true, created_at: true },
   });
   const normalized = comparisonText(content);
-  if (
-    recent.some((comment) => comparisonText(comment.content) === normalized)
-  ) {
-    throw new ConflictException(
-      'This phone number already posted the same comment recently.',
-    );
-  }
-  if (
-    currentId === undefined &&
-    recent.filter((comment) => comment.created_at.getTime() >= now - minuteMs)
-      .length >= maxCommentsPerMinute
-  ) {
-    throw new HttpException(
-      'Too many comments from this phone number.',
-      HttpStatus.TOO_MANY_REQUESTS,
-    );
-  }
+  enforceSubmissionLimits(
+    recent,
+    (comment) => comparisonText(comment.content) === normalized,
+    now,
+    'comment',
+    currentId === undefined,
+  );
 }
 
 @Injectable()
@@ -99,8 +83,8 @@ export class CommentService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(postId: bigint, input: CreateCommentDto) {
-    const fullName = normalizeCommentName(input.fullName);
-    const phone = normalizeCommentPhone(input.phone);
+    const fullName = normalizeSenderName(input.fullName);
+    const phone = normalizeSenderPhone(input.phone);
     const comment = await this.prisma.client.$transaction(
       async (transaction) => {
         await lockPost(transaction, postId);
@@ -148,8 +132,8 @@ export class CommentService {
     }
     const data = {
       full_name:
-        fullName === undefined ? undefined : normalizeCommentName(fullName),
-      phone: phone === undefined ? undefined : normalizeCommentPhone(phone),
+        fullName === undefined ? undefined : normalizeSenderName(fullName),
+      phone: phone === undefined ? undefined : normalizeSenderPhone(phone),
       content,
       updated_at: new Date(),
     };
@@ -162,8 +146,7 @@ export class CommentService {
           const existing = await transaction.comments.findUnique({ where });
           if (!existing) throw new NotFoundException('Comment not found.');
           if (data.phone !== undefined || content !== undefined) {
-            const checkedPhone =
-              data.phone ?? parseCommentPhone(existing.phone);
+            const checkedPhone = data.phone ?? parseSenderPhone(existing.phone);
             if (checkedPhone) {
               await checkCommentSpam(
                 transaction,
