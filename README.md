@@ -136,6 +136,30 @@ thumbnail. Passing imageUrls on PATCH replaces the gallery in the supplied
 order. An empty array clears it. A missing post returns 404 and an invalid
 category or author reference returns 409.
 
+## Post image management
+
+All post image endpoints and uploaded files require the access cookie of a
+current SUPER_ADMIN. IDs are decimal strings.
+
+| Endpoint | Input | Success |
+| --- | --- | --- |
+| POST /posts/:postId/images | Multipart with one or more files named images | 201 with an array of image records |
+| GET /posts/:postId/images | | 200 with the gallery in display order |
+| GET /posts/:postId/images/:imageId | | 200 with the image record |
+| PATCH /posts/:postId/images/:imageId | JSON with imageUrl or sortOrder | 200 with the updated image record |
+| DELETE /posts/:postId/images/:imageId | | 204 |
+
+Send X-Requested-With: XMLHttpRequest with the upload. Repeat the images
+field for multiple files. One request accepts up to 10 files, and each
+input file and converted WebP must be at most 2 MiB (2,097,152 bytes).
+Oversized files return 413 and unsupported images return 415. Uploads are
+appended to the gallery in request order.
+
+Files are stored under uploads/post-images by default. Set
+POST_IMAGE_UPLOAD_DIR to a persistent directory in a deployment.
+Read the converted bytes from the returned imageUrl. Deleting a gallery
+record leaves the underlying file available to other posts that reference it.
+
 ## Image conversion
 
 Call convertImageToWebp in src/common/image.ts with the image bytes. It returns

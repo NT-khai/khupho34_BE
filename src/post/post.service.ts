@@ -6,14 +6,11 @@ import {
 } from '@nestjs/common';
 import { parseUnsignedBigIntId } from '../common/request-validation.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { postImageOrder } from '../post-images/post-image-order.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreatePostDto, UpdatePostDto } from './post.dto.js';
 
-const imageOrder: Prisma.post_imagesOrderByWithRelationInput[] = [
-  { sort_order: 'asc' },
-  { id: 'asc' },
-];
-const includeImages = { post_images: { orderBy: imageOrder } };
+const includeImages = { post_images: { orderBy: postImageOrder } };
 
 function toResponse(
   post: Prisma.postsGetPayload<{ include: typeof includeImages }>,
@@ -149,7 +146,7 @@ export class PostService {
         }
         const images = await transaction.post_images.findMany({
           where: { post_id: id },
-          orderBy: imageOrder,
+          orderBy: postImageOrder,
         });
         return toResponse({ ...post, post_images: images });
       });
