@@ -11,6 +11,7 @@ import { PostModule } from './post/post.module.js';
 import { PostImageModule } from './post-images/post-image.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ResolutionModule } from './resolution/resolution.module.js';
+import { SpeechModule } from './speech/speech.module.js';
 import { UserModule } from './user/user.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
@@ -27,6 +28,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     BannerModule,
     PostModule,
     PostImageModule,
+    SpeechModule,
     // Distributed tracing, auto-correlated logs, request/job metrics, error
     // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com,
     // then run `npx @nestjs/observe link` to write your key pair into .env.

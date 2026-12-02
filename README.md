@@ -214,6 +214,37 @@ WebP bytes to store with the .webp extension and image/webp content type. The
 converter detects the input format from its contents. PNG uses lossless
 encoding. JPEG and other supported inputs use lossy encoding at quality 80.
 
+## Admin text to speech
+
+Install the worker dependency on the API host with Python 3.9 or later.
+
+~~~bash
+python -m pip install -r requirements.txt
+~~~
+
+Set SPEECH_PYTHON to use a particular Python executable, such as a virtual
+environment's interpreter. For Next.js on port 3000, set PORT=3001 locally.
+
+POST /speech requires the SUPER_ADMIN access cookie and accepts JSON.
+
+~~~json
+{
+  "text": "Xin chào khu phố.",
+  "voice": "vi-VN-HoaiMyNeural",
+  "rate": 10,
+  "merge": true
+}
+~~~
+
+Only text is required, with a limit of 20,000 characters per request.
+The defaults are Hoai My, a 10% speed increase, and merged MP3 output.
+Choose vi-VN-NamMinhNeural for the male voice. Set merge to false for a ZIP
+of MP3 parts of up to 5,000 input characters each.
+
+The worker sends text to Microsoft's online Edge TTS service and requires
+outbound internet access. The API buffers the result in memory, returns it
+as a download, and keeps no database or disk copy.
+
 ## Run tests
 
 ```bash
