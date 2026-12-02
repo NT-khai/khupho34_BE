@@ -20,13 +20,30 @@ import {
   requireJson,
   UnsignedBigIntIdPipe,
 } from '../common/request-validation.js';
+import { PresenceService } from '../presence/presence.service.js';
 import { NewsService } from './news.service.js';
 
 const postId = new UnsignedBigIntIdPipe('post');
 
 @Controller('public/news')
 export class NewsController {
-  constructor(private readonly news: NewsService) {}
+  constructor(
+    private readonly news: NewsService,
+    private readonly presence: PresenceService,
+  ) {}
+
+  @Post('presence')
+  @Header('Cache-Control', 'no-store')
+  pingPresence(@Body() body?: { visitorId?: unknown }) {
+    return { activeVisitors: this.presence.ping(body?.visitorId) };
+  }
+
+  @Post('presence/leave')
+  @Header('Cache-Control', 'no-store')
+  leavePresence(@Body() body?: { visitorId?: unknown }) {
+    this.presence.leave(body?.visitorId);
+    return { ok: true };
+  }
 
   @Get('banners')
   @Header('Cache-Control', 'no-store')

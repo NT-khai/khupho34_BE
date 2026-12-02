@@ -58,6 +58,14 @@ export class FeedbackNotifications implements OnApplicationBootstrap, OnModuleDe
     }
   }
 
+  getActiveAdminCount(): number {
+    let count = 0;
+    for (const socket of this.sockets.clients) {
+      if (socket.readyState === WebSocket.OPEN) count++;
+    }
+    return count;
+  }
+
   private readonly upgrade = (request: IncomingMessage, socket: Duplex, head: Buffer) => {
     if (request.url !== socketPath) { reject(socket, '404 Not Found'); return; }
     if (!request.headers.origin || !this.origins.has(request.headers.origin)) {

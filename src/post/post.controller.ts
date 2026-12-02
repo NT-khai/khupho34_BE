@@ -145,8 +145,8 @@ export class PostController {
 
   @Get()
   @Header('Cache-Control', 'no-store')
-  list(@Query('page') page?: string) {
-    return this.posts.list(page);
+  list(@Query('page') page?: string, @Query('q') query?: string) {
+    return this.posts.list(page, query);
   }
 
   @Get(':id')

@@ -13,7 +13,8 @@ import {
   parseSenderPhone,
   senderPhoneVariants,
 } from '../common/submission-validation.js';
-import { Prisma, type feedbacks } from '../generated/prisma/client.js';
+import { computePagination } from '../common/pagination.js';
+import { Prisma, feedbacks_status, type feedbacks } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { rethrowRecordNotFound } from '../prisma/record-errors.js';
 import type {
@@ -247,12 +248,81 @@ export class FeedbackService {
     return { unread, items: items.map(({ id, title, created_at }) => ({ id: id.toString(), title, createdAt: created_at })) };
   }
 
-  async list() {
+  async list(rawPage?: string, rawStatus?: string, rawQuery?: string) {
+    if (
+      rawPage === undefined &&
+      rawStatus === undefined &&
+      rawQuery === undefined
+    ) {
+      const feedbacks = await this.prisma.client.feedbacks.findMany({
+        orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+        include: includeImages,
+      });
+      return feedbacks.map(toResponse);
+    }
+
+    const query = rawQuery?.trim().slice(0, 120) ?? '';
+    const statusFilter =
+      rawStatus === feedbacks_status.PENDING ||
+      rawStatus === feedbacks_status.PROCESSING ||
+      rawStatus === feedbacks_status.RESOLVED
+        ? rawStatus
+        : undefined;
+
+    const searchWhere: Prisma.feedbacksWhereInput = query
+      ? {
+          OR: [
+            { title: { contains: query } },
+            { content: { contains: query } },
+            { sender_name: { contains: query } },
+            { sender_phone: { contains: query } },
+            { location: { contains: query } },
+          ],
+        }
+      : {};
+
+    const where: Prisma.feedbacksWhereInput = {
+      ...searchWhere,
+      ...(statusFilter ? { status: statusFilter } : {}),
+    };
+
+    const [total, statusGroups] = await Promise.all([
+      this.prisma.client.feedbacks.count({ where }),
+      this.prisma.client.feedbacks.groupBy({
+        by: ['status'],
+        _count: { id: true },
+      }),
+    ]);
+
+    const counts = { all: 0, pending: 0, processing: 0, resolved: 0 };
+    for (const group of statusGroups) {
+      const n = group._count.id;
+      counts.all += n;
+      if (group.status === feedbacks_status.PENDING) counts.pending = n;
+      else if (group.status === feedbacks_status.PROCESSING) counts.processing = n;
+      else if (group.status === feedbacks_status.RESOLVED) counts.resolved = n;
+    }
+
+    const { page, pageSize, totalPages, skip, take } = computePagination(
+      rawPage,
+      total,
+      5,
+    );
     const feedbacks = await this.prisma.client.feedbacks.findMany({
+      where,
       orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
       include: includeImages,
+      skip,
+      take,
     });
-    return feedbacks.map(toResponse);
+    return {
+      items: feedbacks.map(toResponse),
+      page,
+      pageSize,
+      total,
+      totalPages,
+      counts,
+    };
   }
 
   async get(id: bigint) {

@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { computePagination } from '../common/pagination.js';
 import { hashPassword } from '../authentication/password.js';
 import { Prisma, users_role } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -69,12 +70,34 @@ export class UserService {
     }
   }
 
-  async list() {
+  async list(rawPage?: string) {
+    if (rawPage === undefined) {
+      const users = await this.prisma.client.users.findMany({
+        orderBy: { id: 'asc' },
+        select: userSelect,
+      });
+      return users.map(toResponse);
+    }
+
+    const total = await this.prisma.client.users.count();
+    const { page, pageSize, totalPages, skip, take } = computePagination(
+      rawPage,
+      total,
+      10,
+    );
     const users = await this.prisma.client.users.findMany({
       orderBy: { id: 'asc' },
       select: userSelect,
+      skip,
+      take,
     });
-    return users.map(toResponse);
+    return {
+      items: users.map(toResponse),
+      page,
+      pageSize,
+      total,
+      totalPages,
+    };
   }
 
   async get(id: bigint) {

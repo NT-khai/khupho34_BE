@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { computePagination } from '../common/pagination.js';
 import { parseUnsignedBigIntId } from '../common/request-validation.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { postImageOrder } from '../post-images/post-image-order.js';
@@ -80,8 +81,8 @@ export class PostService {
     }
   }
 
-  async list(rawPage?: string) {
-    if (rawPage === undefined) {
+  async list(rawPage?: string, rawQuery?: string) {
+    if (rawPage === undefined && rawQuery === undefined) {
       const posts = await this.prisma.client.posts.findMany({
         orderBy: [{ published_at: 'desc' }, { id: 'desc' }],
         include: includeImages,
@@ -89,22 +90,34 @@ export class PostService {
       return posts.map(toResponse);
     }
 
-    const pageSize = 5;
-    const total = await this.prisma.client.posts.count();
-    const totalPages = Math.max(1, Math.ceil(total / pageSize));
-    const parsedPage = Number.parseInt(rawPage, 10);
-    const requestedPage =
-      Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
-    const page = Math.min(requestedPage, totalPages);
+    const query = rawQuery?.trim().slice(0, 120) ?? '';
+    const where: Prisma.postsWhereInput = query
+      ? {
+          OR: [
+            { title: { contains: query } },
+            { categories: { name: { contains: query } } },
+          ],
+        }
+      : {};
+
+    const total = await this.prisma.client.posts.count({ where });
+    const { page, pageSize, totalPages, skip, take } = computePagination(
+      rawPage,
+      total,
+      5,
+    );
 
     const posts = await this.prisma.client.posts.findMany({
+      where,
       orderBy: [{ published_at: 'desc' }, { id: 'desc' }],
       include: includeImages,
-      skip: (page - 1) * pageSize,
-      take: pageSize,
+      skip,
+      take,
     });
+    const items = posts.map(toResponse);
     return {
-      posts: posts.map(toResponse),
+      items,
+      posts: items,
       page,
       pageSize,
       total,

@@ -9,6 +9,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
   UseGuards,
   UsePipes,
@@ -47,8 +48,8 @@ export class UserController {
 
   @Get()
   @Header('Cache-Control', 'no-store')
-  list() {
-    return this.users.list();
+  list(@Query('page') page?: string) {
+    return this.users.list(page);
   }
 
   @Get(':id')

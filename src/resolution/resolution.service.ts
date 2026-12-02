@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { computePagination } from '../common/pagination.js';
 import type { resolutions } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { rethrowRecordNotFound } from '../prisma/record-errors.js';
@@ -50,11 +51,32 @@ export class ResolutionService {
     return toResponse(resolution);
   }
 
-  async list() {
+  async list(rawPage?: string) {
+    if (rawPage === undefined) {
+      const resolutions = await this.prisma.client.resolutions.findMany({
+        orderBy: [{ issued_at: 'desc' }, { id: 'desc' }],
+      });
+      return resolutions.map(toResponse);
+    }
+
+    const total = await this.prisma.client.resolutions.count();
+    const { page, pageSize, totalPages, skip, take } = computePagination(
+      rawPage,
+      total,
+      5,
+    );
     const resolutions = await this.prisma.client.resolutions.findMany({
       orderBy: [{ issued_at: 'desc' }, { id: 'desc' }],
+      skip,
+      take,
     });
-    return resolutions.map(toResponse);
+    return {
+      items: resolutions.map(toResponse),
+      page,
+      pageSize,
+      total,
+      totalPages,
+    };
   }
 
   async get(id: bigint) {

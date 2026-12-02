@@ -10,6 +10,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
   StreamableFile,
   UploadedFile,
@@ -76,8 +77,8 @@ export class ResolutionController {
 
   @Get()
   @Header('Cache-Control', 'no-store')
-  list() {
-    return this.resolutions.list();
+  list(@Query('page') page?: string) {
+    return this.resolutions.list(page);
   }
 
   @Get(':id')
@@ -130,8 +131,8 @@ export class PublicResolutionController {
 
   @Get()
   @Header('Cache-Control', 'no-store')
-  list() {
-    return this.resolutions.list();
+  list(@Query('page') page?: string) {
+    return this.resolutions.list(page);
   }
 
   @Get('files/:filename')

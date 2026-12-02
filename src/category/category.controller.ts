@@ -10,6 +10,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
   UploadedFile,
   UseInterceptors,
@@ -78,8 +79,8 @@ export class CategoryController {
 
   @Get()
   @Header('Cache-Control', 'no-store')
-  list() {
-    return this.categories.list();
+  list(@Query('page') page?: string) {
+    return this.categories.list(page);
   }
 
   @Get(':id')

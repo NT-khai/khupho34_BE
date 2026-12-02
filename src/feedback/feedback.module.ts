@@ -12,5 +12,6 @@ import { FeedbackNotifications } from './feedback-notifications.js';
   imports: [AuthModule, PrismaModule],
   controllers: [FeedbackController, PublicFeedbackController],
   providers: [FeedbackService, FeedbackNotifications],
+  exports: [FeedbackNotifications],
 })
 export class FeedbackModule {}

@@ -55,8 +55,12 @@ export class FeedbackController {
 
   @Get()
   @Header('Cache-Control', 'no-store')
-  list() {
-    return this.feedbacks.list();
+  list(
+    @Query('page') page?: string,
+    @Query('status') status?: string,
+    @Query('q') query?: string,
+  ) {
+    return this.feedbacks.list(page, status, query);
   }
 
   @Get('notifications')

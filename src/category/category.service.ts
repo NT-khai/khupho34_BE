@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { computePagination } from '../common/pagination.js';
 import { Prisma, type categories } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateCategoryDto, UpdateCategoryDto } from './category.dto.js';
@@ -67,11 +68,32 @@ export class CategoryService {
     }
   }
 
-  async list() {
+  async list(rawPage?: string) {
+    if (rawPage === undefined) {
+      const categories = await this.prisma.client.categories.findMany({
+        orderBy: { id: 'asc' },
+      });
+      return categories.map(toResponse);
+    }
+
+    const total = await this.prisma.client.categories.count();
+    const { page, pageSize, totalPages, skip, take } = computePagination(
+      rawPage,
+      total,
+      5,
+    );
     const categories = await this.prisma.client.categories.findMany({
       orderBy: { id: 'asc' },
+      skip,
+      take,
     });
-    return categories.map(toResponse);
+    return {
+      items: categories.map(toResponse),
+      page,
+      pageSize,
+      total,
+      totalPages,
+    };
   }
 
   async get(id: bigint) {
