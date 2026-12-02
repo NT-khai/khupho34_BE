@@ -1,8 +1,3 @@
-import {
-  BadRequestException,
-  Injectable,
-  type PipeTransform,
-} from '@nestjs/common';
 import { Transform } from 'class-transformer';
 import {
   IsEmail,
@@ -44,17 +39,4 @@ export class UpdateUserDto {
   @ValidateIf((_, value) => value !== undefined)
   @IsEnum(users_role)
   role?: users_role;
-}
-
-@Injectable()
-export class UserIdPipe implements PipeTransform<string, bigint> {
-  transform(value: string): bigint {
-    if (
-      !/^[1-9]\d{0,19}$/.test(value) ||
-      BigInt(value) > 18_446_744_073_709_551_615n
-    ) {
-      throw new BadRequestException('Invalid user ID.');
-    }
-    return BigInt(value);
-  }
 }

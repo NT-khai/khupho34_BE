@@ -96,6 +96,34 @@ User IDs are decimal strings. Responses include id, fullName, email, role,
 createdAt, and updatedAt. A missing user returns 404 and a duplicate email
 returns 409.
 
+## Category management
+
+All category endpoints require the access cookie of a current SUPER_ADMIN.
+An invalid session returns 401 and a signed-in user without the role receives 403.
+
+| Endpoint | Input | Success |
+| --- | --- | --- |
+| POST /categories | JSON with name and optional slug and logoUrl | 201 with the new category |
+| GET /categories | | 200 with the category list |
+| GET /categories/:id | | 200 with the category |
+| PATCH /categories/:id | JSON with one or more of name, slug, and logoUrl | 200 with the updated category |
+| DELETE /categories/:id | | 204 |
+
+Category IDs are decimal strings. On creation, the API generates the slug
+from the name when omitted, for example Điểm tin becomes diem-tin. Slugs use
+lowercase letters, digits, and hyphens between segments. Renaming a category
+preserves its slug unless a replacement slug is supplied. Set logoUrl to null
+to remove the logo reference.
+A missing category returns 404. Duplicate names or slugs and deletion of a
+category referenced by posts return 409.
+
+## Image conversion
+
+Call convertImageToWebp in src/common/image.ts with the image bytes. It returns
+WebP bytes to store with the .webp extension and image/webp content type. The
+converter detects the input format from its contents. PNG uses lossless
+encoding. JPEG and other supported inputs use lossy encoding at quality 80.
+
 ## Run tests
 
 ```bash

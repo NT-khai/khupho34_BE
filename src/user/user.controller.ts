@@ -10,22 +10,21 @@ import {
   Patch,
   Post,
   Req,
-  UnsupportedMediaTypeException,
   UseGuards,
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import type { Request } from 'express';
-import { SuperAdminGuard } from './super-admin.guard.js';
-import { CreateUserDto, UpdateUserDto, UserIdPipe } from './user.dto.js';
+import { SuperAdminGuard } from '../authentication/super-admin.guard.js';
+import {
+  requireJson,
+  UnsignedBigIntIdPipe,
+} from '../common/request-validation.js';
+import { CreateUserDto, UpdateUserDto } from './user.dto.js';
 import { UserService } from './user.service.js';
 
-function requireJson(request: Request): void {
-  if (!request.is('application/json')) {
-    throw new UnsupportedMediaTypeException('Expected application/json.');
-  }
-}
+const userId = new UnsignedBigIntIdPipe('user');
 
 @Controller('users')
 @UseGuards(AuthGuard('jwt'), SuperAdminGuard)
@@ -54,7 +53,7 @@ export class UserController {
 
   @Get(':id')
   @Header('Cache-Control', 'no-store')
-  get(@Param('id', UserIdPipe) id: bigint) {
+  get(@Param('id', userId) id: bigint) {
     return this.users.get(id);
   }
 
@@ -62,7 +61,7 @@ export class UserController {
   @Header('Cache-Control', 'no-store')
   update(
     @Req() request: Request,
-    @Param('id', UserIdPipe) id: bigint,
+    @Param('id', userId) id: bigint,
     @Body() input: UpdateUserDto,
   ) {
     requireJson(request);
@@ -72,7 +71,7 @@ export class UserController {
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @Header('Cache-Control', 'no-store')
-  async remove(@Param('id', UserIdPipe) id: bigint): Promise<void> {
+  async remove(@Param('id', userId) id: bigint): Promise<void> {
     await this.users.remove(id);
   }
 }
