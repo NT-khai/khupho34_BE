@@ -256,8 +256,8 @@ SUPER_ADMIN. Detail, update, and delete requests return `404` for a missing
 record.
 
 Send at least one editable field on PATCH. Use null to clear a feedback
-imageUrl or banner linkUrl. Image, PDF, and destination fields accept
-HTTP(S) URLs or root-relative paths of up to 500 characters.
+imageUrl. Image and PDF fields accept HTTP(S) URLs or root-relative paths
+of up to 500 characters.
 
 ### Feedback
 
@@ -324,16 +324,20 @@ and `updatedAt`.
 
 | Endpoint | Input | Success |
 | --- | --- | --- |
-| `POST /banners` | JSON with `imageUrl`. Optional `linkUrl`, `status`, and `sortOrder`. | `201` with the new banner |
-| `GET /banners` | — | `200` with banners, ordered by ascending `sortOrder` |
+| `POST /banners` | JSON with `imageUrl` and optional `status`. | `201` with the new banner |
+| `GET /banners` | — | `200` with banners, newest first by ID |
 | `GET /banners/:id` | — | `200` with the banner |
-| `PATCH /banners/:id` | One or more of `imageUrl`, `linkUrl`, `status`, and `sortOrder` | `200` with the updated banner |
+| `PATCH /banners/:id` | `imageUrl`, `status`, or both | `200` with the updated banner |
 | `DELETE /banners/:id` | — | `204` |
 
 Banner status is `active` or `off`, with `active` as the default.
-`sortOrder` defaults to 0 and accepts integers through 4294967295.
-Banner objects contain `id`, `imageUrl`, `linkUrl`, `status`,
-`sortOrder`, `createdAt`, and `updatedAt`.
+Banner objects contain `id`, `imageUrl`, `status`, `createdAt`, and
+`updatedAt`. The public endpoint returns the ID and image URL for active
+banners, newest first.
+
+For databases with the old banner columns, apply [the banner schema update](prisma/sql/refactor-banners.sql)
+before deploying this API. The update removes the stored destination and
+manual order values.
 
 ## Image conversion
 

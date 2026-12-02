@@ -47,7 +47,6 @@ describe('Feedback, resolutions, and banners (e2e)', () => {
   };
   const bannerInput = {
     imageUrl: '/images/banner.webp',
-    linkUrl: 'https://example.com/news',
   };
   const users = { findUnique: vi.fn() };
   const createModel = () => ({
@@ -267,22 +266,19 @@ describe('Feedback, resolutions, and banners (e2e)', () => {
     await http.delete('/resolutions/1').set('Cookie', cookie).expect(204, '');
   });
 
-  it('manages banner visibility, links, and display order', async () => {
+  it('manages banner images and visibility, newest first', async () => {
     const http = request(app.getHttpServer());
     const record = {
       ...timestamps,
       id: 1n,
       image_url: bannerInput.imageUrl,
-      link_url: bannerInput.linkUrl,
       status: 'active',
-      sort_order: 0,
     };
     const view = {
       ...viewTimestamps,
       ...bannerInput,
       id: '1',
       status: 'active',
-      sortOrder: 0,
     };
     banners.create.mockResolvedValue(record);
     banners.findMany.mockResolvedValue([record]);
@@ -290,8 +286,6 @@ describe('Feedback, resolutions, and banners (e2e)', () => {
     banners.update.mockResolvedValue({
       ...record,
       status: 'off',
-      sort_order: 4,
-      link_url: null,
     });
     banners.delete.mockResolvedValue({ id: 1n });
 
@@ -302,18 +296,18 @@ describe('Feedback, resolutions, and banners (e2e)', () => {
       .expect(201, view);
     await http.get('/banners').set('Cookie', cookie).expect(200, [view]);
     expect(banners.findMany).toHaveBeenCalledWith({
-      orderBy: [{ sort_order: 'asc' }, { id: 'desc' }],
+      orderBy: { id: 'desc' },
     });
     await http.get('/banners/1').set('Cookie', cookie).expect(200, view);
     await http
       .patch('/banners/1')
       .set('Cookie', cookie)
-      .send({ status: 'off', sortOrder: 4, linkUrl: null })
-      .expect(200, { ...view, status: 'off', sortOrder: 4, linkUrl: null });
+      .send({ status: 'off' })
+      .expect(200, { ...view, status: 'off' });
     await http
       .patch('/banners/1')
       .set('Cookie', cookie)
-      .send({ sortOrder: -1 })
+      .send({ sortOrder: 4, linkUrl: '/nghi-quyet' })
       .expect(400);
     await http.delete('/banners/1').set('Cookie', cookie).expect(204, '');
     banners.delete.mockRejectedValueOnce(

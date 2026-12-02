@@ -248,14 +248,12 @@ describe('Admin pagination (e2e)', () => {
     );
   });
 
-  it('paginates banners in display order and clamps the requested page', async () => {
+  it('paginates banners newest first and clamps the requested page', async () => {
     banners.count.mockResolvedValue(11);
     banners.findMany.mockResolvedValue([{
       id: 1n,
       image_url: '/uploads/banner.webp',
-      link_url: null,
       status: 'active',
-      sort_order: 3,
       created_at: now,
       updated_at: now,
     }]);
@@ -266,10 +264,10 @@ describe('Admin pagination (e2e)', () => {
       .expect(200)
       .expect(({ body }) => {
         expect(body).toMatchObject({ page: 3, pageSize: 5, total: 11, totalPages: 3 });
-        expect(body.items).toMatchObject([{ id: '1', sortOrder: 3 }]);
+        expect(body.items).toMatchObject([{ id: '1', imageUrl: '/uploads/banner.webp' }]);
       });
     expect(banners.findMany).toHaveBeenCalledWith({
-      orderBy: [{ sort_order: 'asc' }, { id: 'desc' }], skip: 10, take: 5,
+      orderBy: { id: 'desc' }, skip: 10, take: 5,
     });
   });
 

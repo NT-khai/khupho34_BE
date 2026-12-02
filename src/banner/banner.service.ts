@@ -13,9 +13,7 @@ function toResponse(banner: banners) {
   return {
     id: banner.id.toString(),
     imageUrl: banner.image_url,
-    linkUrl: banner.link_url,
     status: banner.status,
-    sortOrder: banner.sort_order,
     createdAt: banner.created_at,
     updatedAt: banner.updated_at,
   };
@@ -29,24 +27,22 @@ export class BannerService {
     const banner = await this.prisma.client.banners.create({
       data: {
         image_url: input.imageUrl,
-        link_url: input.linkUrl,
         status: input.status,
-        sort_order: input.sortOrder,
       },
     });
     return toResponse(banner);
   }
 
   async list(rawPage?: string) {
-    const orderBy = [{ sort_order: 'asc' }, { id: 'desc' }] as const;
+    const orderBy = { id: 'desc' } as const;
     const banners = this.prisma.client.banners;
     if (rawPage === undefined) {
-      return (await banners.findMany({ orderBy: [...orderBy] })).map(toResponse);
+      return (await banners.findMany({ orderBy })).map(toResponse);
     }
 
     const total = await banners.count();
     const { skip, take, ...pagination } = computePagination(rawPage, total, 5);
-    const items = await banners.findMany({ orderBy: [...orderBy], skip, take });
+    const items = await banners.findMany({ orderBy, skip, take });
     return { items: items.map(toResponse), ...pagination };
   }
 
@@ -59,12 +55,8 @@ export class BannerService {
   }
 
   async update(id: bigint, input: UpdateBannerDto) {
-    const { imageUrl, linkUrl, status, sortOrder } = input;
-    if (
-      [imageUrl, linkUrl, status, sortOrder].every(
-        (value) => value === undefined,
-      )
-    ) {
+    const { imageUrl, status } = input;
+    if (imageUrl === undefined && status === undefined) {
       throw new BadRequestException(
         'Provide at least one banner field to update.',
       );
@@ -74,9 +66,7 @@ export class BannerService {
         where: { id },
         data: {
           image_url: imageUrl,
-          link_url: linkUrl,
           status,
-          sort_order: sortOrder,
           updated_at: new Date(),
         },
       });

@@ -79,7 +79,11 @@ function toPublicComment(
 
 const defaultPageSize = 5;
 
-function parsePagination(rawPage: string | undefined, total: number, pageSize = defaultPageSize) {
+function parsePagination(
+  rawPage: string | undefined,
+  total: number,
+  pageSize = defaultPageSize,
+) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const parsedPage = Number.parseInt(rawPage ?? '', 10);
   const requestedPage =
@@ -109,16 +113,12 @@ export class NewsService {
       select: {
         id: true,
         image_url: true,
-        link_url: true,
-        sort_order: true,
       },
-      orderBy: [{ sort_order: 'asc' }, { id: 'desc' }],
+      orderBy: { id: 'desc' },
     });
     return banners.map((banner) => ({
       id: banner.id.toString(),
       imageUrl: banner.image_url,
-      linkUrl: banner.link_url,
-      sortOrder: banner.sort_order,
     }));
   }
 

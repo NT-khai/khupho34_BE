@@ -85,8 +85,6 @@ describe('Public news (e2e)', () => {
       {
         id: 1n,
         image_url: '/uploads/post-images/banner.webp',
-        link_url: '/nghi-quyet',
-        sort_order: 0,
       },
     ]);
     categories.findMany.mockResolvedValue([category]);
@@ -111,10 +109,13 @@ describe('Public news (e2e)', () => {
       {
         id: '1',
         imageUrl: '/uploads/post-images/banner.webp',
-        linkUrl: '/nghi-quyet',
-        sortOrder: 0,
       },
     ]);
+    expect(banners.findMany).toHaveBeenCalledWith({
+      where: { status: 'active' },
+      select: { id: true, image_url: true },
+      orderBy: { id: 'desc' },
+    });
     await http.get('/public/news/categories').expect(200, [categoryView]);
     await http
       .get('/public/news/categories/diem-tin?page=2')
