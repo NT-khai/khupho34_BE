@@ -2,7 +2,7 @@ import {
   PayloadTooLargeException,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
-import { convertImageToWebp } from '../common/image.js';
+import { prepareImage } from '../common/image.js';
 
 export const feedbackImageSizeLimit = 2 * 1024 * 1024;
 export const maxFeedbackImages = 10;
@@ -15,7 +15,7 @@ export async function encodeFeedbackImage(
   }
   let output: Buffer<ArrayBufferLike>;
   try {
-    output = await convertImageToWebp(input);
+    ({ bytes: output } = await prepareImage(input));
   } catch {
     throw new UnsupportedMediaTypeException(
       'The upload is not a supported image.',

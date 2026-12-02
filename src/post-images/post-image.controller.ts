@@ -30,7 +30,7 @@ import {
 import { UpdatePostImageDto } from './post-image.dto.js';
 import { PostImageService } from './post-image.service.js';
 import { maxImageBytes, maxImagesPerUpload } from './post-image-upload.js';
-import { PostImageStorage, postImageFileRoute } from './post-image.storage.js';
+import { postImageContentType, PostImageStorage, postImageFileRoute } from './post-image.storage.js';
 
 const postId = new UnsignedBigIntIdPipe('post');
 const imageId = new UnsignedBigIntIdPipe('post image');
@@ -124,7 +124,7 @@ export class PostImageFileController {
   @Header('X-Content-Type-Options', 'nosniff')
   async get(@Param('filename') filename: string): Promise<StreamableFile> {
     return new StreamableFile(await this.storage.stream(filename), {
-      type: 'image/webp',
+      type: postImageContentType(filename),
     });
   }
 }

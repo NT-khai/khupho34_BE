@@ -23,6 +23,7 @@ import { FilesInterceptor } from '@nestjs/platform-express';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { SuperAdminGuard } from '../authentication/super-admin.guard.js';
+import { storedImageContentType } from '../common/image.js';
 import {
   requireJson,
   parseUnsignedBigIntId,
@@ -84,8 +85,9 @@ export class FeedbackController {
     @Param('id', resourceId) feedback: bigint,
     @Param('imageId', imageId) image: bigint,
   ): Promise<StreamableFile> {
-    return new StreamableFile(await this.feedbacks.getImage(feedback, image), {
-      type: 'image/webp',
+    const bytes = await this.feedbacks.getImage(feedback, image);
+    return new StreamableFile(bytes, {
+      type: storedImageContentType(bytes),
     });
   }
 

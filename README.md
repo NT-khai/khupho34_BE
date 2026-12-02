@@ -205,7 +205,7 @@ current SUPER_ADMIN. IDs are decimal strings.
 | GET /posts/:postId/images/:imageId | | 200 with the image record |
 | PATCH /posts/:postId/images/:imageId | JSON with imageUrl or sortOrder | 200 with the updated image record |
 | DELETE /posts/:postId/images/:imageId | | 204 |
-| GET /uploads/post-images/:filename | Server-generated WebP filename from the returned `imageUrl` | 200 with `image/webp` |
+| GET /uploads/post-images/:filename | Server-generated PNG or WebP filename from the returned `imageUrl` | 200 with `image/png` or `image/webp` |
 
 Send X-Requested-With: XMLHttpRequest with the upload. Repeat the images
 field for multiple files. One request accepts up to 10 files, and each
@@ -265,7 +265,7 @@ HTTP(S) URLs or root-relative paths of up to 500 characters.
 | `POST /feedbacks` | JSON with `title`, `content`, `senderName`, `senderPhone`, `location`. Optional `imageUrl` and `status`. | `201` with the new feedback |
 | `GET /feedbacks` | — | `200` with feedback, newest first |
 | `GET /feedbacks/:id` | — | `200` with the feedback |
-| `GET /feedbacks/:id/images/:imageId` | Feedback ID and image ID | `200` with private `image/webp` bytes |
+| `GET /feedbacks/:id/images/:imageId` | Feedback ID and image ID | `200` with private `image/png` or `image/webp` bytes |
 | `PATCH /feedbacks/:id` | One or more creation fields | `200` with the updated feedback |
 | `DELETE /feedbacks/:id` | — | `204` |
 
@@ -293,8 +293,8 @@ string. The API accepts up to 10 optional images. Each input and converted
 WebP must be smaller than 2 MiB (2,097,152 bytes). The API returns `413` for
 oversized files and `415` for unsupported image data. The same sender
 validation and duplicate limits apply, and the public endpoint also limits
-requests to 10 per minute per API client IP. Uploaded files are stored as
-WebP in the database and accessed through the private image endpoint.
+requests to 10 per minute per API client IP. The database stores original
+PNG bytes or converted WebP bytes for access through the private image endpoint.
 
 Apply the additive schema update to an existing database before deploying:
 
@@ -336,10 +336,10 @@ Banner objects contain `id`, `imageUrl`, `linkUrl`, `status`,
 
 ## Image conversion
 
-Call convertImageToWebp in src/common/image.ts with the image bytes. It returns
-WebP bytes to store with the .webp extension and image/webp content type. The
-converter detects the input format from its contents. PNG uses lossless
-encoding. JPEG and other supported inputs use lossy encoding at quality 80.
+Call `prepareImage` in `src/common/image.ts` to get the image bytes and file
+extension. It detects the input format from its contents and preserves
+the original PNG bytes. JPEG and other supported inputs are converted to
+WebP at quality 80.
 
 ## Admin text to speech
 
@@ -391,7 +391,7 @@ only return articles whose publication date has passed.
 | GET /public/news/categories/:slug | Category and its published article summaries |
 | GET /public/news/posts | Up to six of the newest published articles |
 | GET /public/news/categories/:slug/posts/:id | Published article, category, and ordered image URLs |
-| GET /public/news/images/:filename | WebP referenced by a category logo or published article |
+| GET /public/news/images/:filename | PNG or WebP referenced by a category logo, published article, or active banner |
 
 The administrative endpoints retain their SUPER_ADMIN requirement.
 

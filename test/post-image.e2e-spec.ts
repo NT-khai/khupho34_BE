@@ -93,7 +93,7 @@ describe('Post image management (e2e)', () => {
     if (directory) await rm(directory, { recursive: true, force: true });
   });
 
-  it('accepts a single file and batches, detects the real format, and serves WebP', async () => {
+  it('detects the real format and serves original PNG and converted WebP', async () => {
     const single = await upload().attach('images', png, 'one.png').expect(201);
     expect(single.body).toHaveLength(1);
     post_images.aggregate.mockResolvedValue({ _max: { sort_order: 0 } });
@@ -101,25 +101,27 @@ describe('Post image management (e2e)', () => {
       .attach('images', png, 'misnamed.jpg')
       .attach('images', jpeg, 'misnamed.png')
       .expect(201);
-    const [lossless, lossy] = batch.body;
-    expect([lossless.sortOrder, lossy.sortOrder]).toEqual([1, 2]);
-    expect(lossless.imageUrl).toMatch(/^\/uploads\/post-images\/.+\.webp$/);
+    const [original, converted] = batch.body;
+    expect([original.sortOrder, converted.sortOrder]).toEqual([1, 2]);
+    expect(original.imageUrl).toMatch(/^\/uploads\/post-images\/.+\.png$/);
+    expect(converted.imageUrl).toMatch(/^\/uploads\/post-images\/.+\.webp$/);
 
     const http = request(app.getHttpServer());
-    const losslessFile = await http
-      .get(lossless.imageUrl)
+    const pngFile = await http
+      .get(original.imageUrl)
+      .set('Cookie', cookie)
+      .responseType('blob')
+      .expect('Content-Type', 'image/png')
+      .expect(200);
+    const webpFile = await http
+      .get(converted.imageUrl)
       .set('Cookie', cookie)
       .responseType('blob')
       .expect('Content-Type', 'image/webp')
       .expect(200);
-    const lossyFile = await http
-      .get(lossy.imageUrl)
-      .set('Cookie', cookie)
-      .responseType('blob')
-      .expect(200);
-    expect(losslessFile.body.toString('ascii', 12, 16)).toBe('VP8L');
-    expect(lossyFile.body.toString('ascii', 12, 16)).toBe('VP8 ');
-    await http.get(lossless.imageUrl).expect(401);
+    expect(pngFile.body).toEqual(png);
+    expect(webpFile.body.toString('ascii', 12, 16)).toBe('VP8 ');
+    await http.get(original.imageUrl).expect(401);
   });
 
   it('enforces 2 MB per file and removes staged files on a failed batch', async () => {

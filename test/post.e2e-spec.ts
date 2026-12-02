@@ -136,7 +136,7 @@ describe('Post management (e2e)', () => {
     const png = await source.clone().png().toBuffer();
     const jpg = await source.jpeg().toBuffer();
     storage.save
-      .mockResolvedValueOnce('a.webp')
+      .mockResolvedValueOnce('a.png')
       .mockResolvedValueOnce('b.webp');
     posts.create.mockImplementationOnce(({ data }) => ({
       ...record,
@@ -162,12 +162,13 @@ describe('Post management (e2e)', () => {
       .expect(201);
     expect(response.body.thumbnailUrl).toBe(fileRoute + 'b.webp');
     expect(response.body.imageUrls).toEqual([
-      fileRoute + 'a.webp',
+      fileRoute + 'a.png',
       fileRoute + 'b.webp',
     ]);
-    expect(
-      storage.save.mock.calls.map(([bytes]) => bytes.toString('ascii', 12, 16)),
-    ).toEqual(['VP8L', 'VP8 ']);
+    expect(storage.save).toHaveBeenNthCalledWith(1, png, '.png');
+    const [converted, extension] = storage.save.mock.calls[1];
+    expect(extension).toBe('.webp');
+    expect(converted.toString('ascii', 12, 16)).toBe('VP8 ');
   });
 
   it('validates existing image ownership and removes staged files when saving fails', async () => {
@@ -190,7 +191,7 @@ describe('Post management (e2e)', () => {
     expect(storage.save).not.toHaveBeenCalled();
     expect(posts.update).not.toHaveBeenCalled();
 
-    storage.save.mockResolvedValueOnce('staged.webp');
+    storage.save.mockResolvedValueOnce('staged.png');
     posts.update.mockRejectedValueOnce(
       new Prisma.PrismaClientKnownRequestError('Missing category', {
         code: 'P2003',
@@ -204,7 +205,7 @@ describe('Post management (e2e)', () => {
       .field('payload', JSON.stringify({ gallery: [gallery[0], 0], cover: 0 }))
       .attach('images', image, 'replacement.png')
       .expect(409);
-    expect(storage.remove).toHaveBeenCalledWith('staged.webp');
+    expect(storage.remove).toHaveBeenCalledWith('staged.png');
   });
 
   it('creates, lists, reads, updates, and deletes posts and saves gallery order', async () => {

@@ -263,9 +263,12 @@ describe('Public news (e2e)', () => {
       });
   });
 
-  it('serves uploaded WebP bytes only for files referenced in public content or active banners', async () => {
+  it.each([
+    ['png', 'image/png'],
+    ['webp', 'image/webp'],
+  ])('serves %s files referenced in public content or active banners', async (extension, contentType) => {
     const http = request(app.getHttpServer());
-    const filename = 'aa988982-25b0-4b94-9a9b-780a3f042e56.webp';
+    const filename = 'aa988982-25b0-4b94-9a9b-780a3f042e56.' + extension;
     const path = '/public/news/images/' + filename;
     const bytes = Buffer.from('RIFF');
     categories.findFirst.mockResolvedValue(null);
@@ -285,14 +288,14 @@ describe('Public news (e2e)', () => {
     const bannerMedia = await http
       .get(path)
       .responseType('blob')
-      .expect('Content-Type', 'image/webp')
+      .expect('Content-Type', contentType)
       .expect(200);
     expect(bannerMedia.body).toEqual(bytes);
 
     const media = await http
       .get(path)
       .responseType('blob')
-      .expect('Content-Type', 'image/webp')
+      .expect('Content-Type', contentType)
       .expect(200);
     expect(media.body).toEqual(bytes);
     expect(stream).toHaveBeenCalledWith(filename);

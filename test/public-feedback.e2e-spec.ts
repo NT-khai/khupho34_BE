@@ -81,9 +81,7 @@ describe('Public feedback and private images (e2e)', () => {
       .expect(201, { id: '2', status: 'PENDING' });
     const single = feedbacks.create.mock.calls[0][0].data.feedback_images
       .create as { data: Buffer }[];
-    expect(single.map(({ data }) => data.toString('ascii', 12, 16))).toEqual([
-      'VP8L',
-    ]);
+    expect(single).toEqual([{ data: png }]);
     await http
       .post('/public/feedbacks')
       .field(fields)
@@ -94,10 +92,8 @@ describe('Public feedback and private images (e2e)', () => {
     expect(batch.location).toBe(fields.location);
     expect(batch.sender_phone).toBe('+84912345678');
     const images = batch.feedback_images.create as { data: Buffer }[];
-    expect(images.map(({ data }) => data.toString('ascii', 12, 16))).toEqual([
-      'VP8L',
-      'VP8 ',
-    ]);
+    expect(images[0].data).toEqual(png);
+    expect(images[1].data.toString('ascii', 12, 16)).toBe('VP8 ');
   });
 
   it('rejects files at the 2 MB boundary and rejects public attempts to set status', async () => {
@@ -119,7 +115,7 @@ describe('Public feedback and private images (e2e)', () => {
     expect(feedbacks.create).not.toHaveBeenCalled();
   });
 
-  it('serves WebP only to SUPER_ADMIN and scopes the file to the feedback ID', async () => {
+  it('serves PNG and legacy WebP only to SUPER_ADMIN and scopes the file to the feedback ID', async () => {
     const http = request(app.getHttpServer());
     const webp = await sharp(png).webp({ lossless: true }).toBuffer();
     const path = '/feedbacks/2/images/3';
@@ -130,6 +126,14 @@ describe('Public feedback and private images (e2e)', () => {
     });
     await http.get(path).set('Cookie', adminCookie).expect(403);
     expect(feedback_images.findUnique).not.toHaveBeenCalled();
+    feedback_images.findUnique.mockResolvedValueOnce({ data: png });
+    const pngResponse = await http
+      .get(path)
+      .set('Cookie', adminCookie)
+      .responseType('blob')
+      .expect('Content-Type', 'image/png')
+      .expect(200);
+    expect(pngResponse.body).toEqual(png);
     feedback_images.findUnique.mockResolvedValueOnce({ data: webp });
     const response = await http
       .get(path)

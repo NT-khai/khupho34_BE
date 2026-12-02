@@ -21,6 +21,7 @@ import {
   UnsignedBigIntIdPipe,
 } from '../common/request-validation.js';
 import { PresenceService } from '../presence/presence.service.js';
+import { postImageContentType } from '../post-images/post-image.storage.js';
 import { NewsService } from './news.service.js';
 
 const postId = new UnsignedBigIntIdPipe('post');
@@ -127,7 +128,7 @@ export class NewsController {
   @Header('X-Content-Type-Options', 'nosniff')
   async getImage(@Param('filename') filename: string): Promise<StreamableFile> {
     return new StreamableFile(await this.news.streamImage(filename), {
-      type: 'image/webp',
+      type: postImageContentType(filename),
     });
   }
 }

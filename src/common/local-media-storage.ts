@@ -4,17 +4,18 @@ import { resolve } from 'node:path';
 import { NotFoundException } from '@nestjs/common';
 
 const uuidPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+type MediaExtension = '.png' | '.webp' | '.pdf';
 
 export class LocalMediaStorage {
   private readonly directory: string;
 
-  constructor(directory: string, private readonly extension: '.webp' | '.pdf') {
+  constructor(directory: string, private readonly extensions: readonly [MediaExtension, ...MediaExtension[]]) {
     this.directory = resolve(directory);
   }
 
-  async save(bytes: Buffer): Promise<string> {
+  async save(bytes: Buffer, extension = this.extensions[0]): Promise<string> {
     await mkdir(this.directory, { recursive: true });
-    const filename = randomUUID() + this.extension;
+    const filename = randomUUID() + extension;
     const path = this.pathFor(filename);
     const file = await open(path, 'wx');
     try {
@@ -45,7 +46,8 @@ export class LocalMediaStorage {
   }
 
   private pathFor(filename: string): string {
-    if (!filename.endsWith(this.extension) || !uuidPattern.test(filename.slice(0, -this.extension.length))) {
+    const extension = this.extensions.find((candidate) => filename.endsWith(candidate));
+    if (!extension || !uuidPattern.test(filename.slice(0, -extension.length))) {
       throw new NotFoundException('File not found.');
     }
     return resolve(this.directory, filename);

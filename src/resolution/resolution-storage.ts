@@ -9,7 +9,7 @@ export class ResolutionStorage extends LocalMediaStorage {
   private readonly logger = new Logger(ResolutionStorage.name);
 
   constructor() {
-    super(process.env.RESOLUTION_UPLOAD_DIR || resolutionFileRoute, '.pdf');
+    super(process.env.RESOLUTION_UPLOAD_DIR || resolutionFileRoute, ['.pdf']);
   }
 
   async withPdf<T>(file: { buffer: Buffer } | undefined, save: (url?: string) => Promise<T>): Promise<T> {

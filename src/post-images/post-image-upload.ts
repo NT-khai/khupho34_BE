@@ -3,7 +3,7 @@ import {
   PayloadTooLargeException,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
-import { convertImageToWebp } from '../common/image.js';
+import { prepareImage } from '../common/image.js';
 import { PostImageStorage, postImageFileRoute } from './post-image.storage.js';
 
 export const maxImageBytes = 2 * 1024 * 1024;
@@ -13,22 +13,22 @@ export type PostImageUpload = { buffer: Buffer };
 
 const logger = new Logger('PostImageUpload');
 
-async function encodeImage(input: Buffer): Promise<Buffer> {
+async function preparePostImage(input: Buffer) {
   if (input.length > maxImageBytes) {
     throw new PayloadTooLargeException('Each image must be 2 MB or smaller.');
   }
-  let webp: Buffer;
+  let image: Awaited<ReturnType<typeof prepareImage>>;
   try {
-    webp = await convertImageToWebp(input);
+    image = await prepareImage(input);
   } catch {
     throw new UnsupportedMediaTypeException(
       'The file is not a supported image.',
     );
   }
-  if (webp.length > maxImageBytes) {
+  if (image.bytes.length > maxImageBytes) {
     throw new PayloadTooLargeException('The converted WebP exceeds 2 MB.');
   }
-  return webp;
+  return image;
 }
 
 export async function withPostImageUploads<T>(
@@ -39,7 +39,8 @@ export async function withPostImageUploads<T>(
   const names: string[] = [];
   try {
     for (const { buffer } of files) {
-      names.push(await storage.save(await encodeImage(buffer)));
+      const { bytes, extension } = await preparePostImage(buffer);
+      names.push(await storage.save(bytes, extension));
     }
     return await save(
       names.map((name) => '/' + postImageFileRoute + '/' + name),
