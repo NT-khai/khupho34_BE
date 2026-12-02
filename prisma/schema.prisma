@@ -1,0 +1,159 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  importFileExtension = "js"
+  moduleFormat        = "esm"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model banners {
+  id         BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
+  image_url  String         @db.VarChar(500)
+  status     banners_status @default(active)
+  created_at DateTime       @default(now()) @db.Timestamp(0)
+  updated_at DateTime       @default(now()) @db.Timestamp(0)
+
+  @@index([status, id(sort: Desc)], map: "idx_banners_status_id")
+}
+
+model categories {
+  id         BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  name       String   @unique(map: "name") @db.VarChar(150)
+  slug       String   @unique(map: "slug") @db.VarChar(150)
+  logo_url   String?  @db.VarChar(500)
+  created_at DateTime @default(now()) @db.Timestamp(0)
+  updated_at DateTime @default(now()) @db.Timestamp(0)
+  posts      posts[]
+}
+
+model comments {
+  id          BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  post_id     BigInt   @db.UnsignedBigInt
+  full_name   String   @db.VarChar(150)
+  phone       String   @db.VarChar(20)
+  content     String   @db.Text
+  likes_count Int      @default(0) @db.UnsignedInt
+  created_at  DateTime @default(now()) @db.Timestamp(0)
+  updated_at  DateTime @default(now()) @db.Timestamp(0)
+  posts       posts    @relation(fields: [post_id], references: [id], onDelete: Cascade, map: "fk_comments_post")
+
+  @@index([post_id, created_at(sort: Desc)], map: "idx_comments_post_created")
+}
+
+model feedbacks {
+  id              BigInt            @id @default(autoincrement()) @db.UnsignedBigInt
+  title           String            @db.VarChar(255)
+  content         String            @db.Text
+  image_url       String?           @db.VarChar(500)
+  sender_name     String            @db.VarChar(150)
+  sender_phone    String            @db.VarChar(20)
+  location        String            @db.VarChar(255)
+  status          feedbacks_status  @default(PENDING)
+  created_at      DateTime          @default(now()) @db.Timestamp(0)
+  updated_at      DateTime          @default(now()) @db.Timestamp(0)
+  feedback_images feedback_images[]
+
+  @@index([title], map: "idx_feedbacks_title")
+}
+
+model feedback_images {
+  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  feedback_id BigInt    @db.UnsignedBigInt
+  data        Bytes     @db.MediumBlob
+  feedback    feedbacks @relation(fields: [feedback_id], references: [id], onDelete: Cascade, map: "fk_feedback_images_feedback")
+
+  @@index([feedback_id], map: "idx_feedback_images_feedback")
+}
+
+model post_images {
+  id         BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  post_id    BigInt   @db.UnsignedBigInt
+  image_url  String   @db.VarChar(500)
+  sort_order Int      @default(0) @db.UnsignedInt
+  created_at DateTime @default(now()) @db.Timestamp(0)
+  posts      posts    @relation(fields: [post_id], references: [id], onDelete: Cascade, map: "fk_post_images_post")
+
+  @@index([post_id, sort_order], map: "idx_post_images_post_sort")
+}
+
+model posts {
+  id            BigInt        @id @default(autoincrement()) @db.UnsignedBigInt
+  category_id   BigInt        @db.UnsignedBigInt
+  author_id     BigInt?       @db.UnsignedBigInt
+  title         String        @db.VarChar(255)
+  content       String        @db.LongText
+  thumbnail_url String?       @db.VarChar(500)
+  likes_count   Int           @default(0) @db.UnsignedInt
+  published_at  DateTime      @default(now()) @db.Timestamp(0)
+  created_at    DateTime      @default(now()) @db.Timestamp(0)
+  updated_at    DateTime      @default(now()) @db.Timestamp(0)
+  comments      comments[]
+  post_images   post_images[]
+  users         users?        @relation(fields: [author_id], references: [id], map: "fk_posts_author")
+  categories    categories    @relation(fields: [category_id], references: [id], map: "fk_posts_category")
+
+  @@index([author_id], map: "fk_posts_author")
+  @@index([category_id], map: "fk_posts_category")
+  @@index([title], map: "idx_posts_title")
+}
+
+model resolutions {
+  id          BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  title       String   @db.VarChar(255)
+  pdf_url     String   @db.VarChar(500)
+  likes_count Int      @default(0) @db.UnsignedInt
+  issued_at   DateTime @default(now()) @db.Timestamp(0)
+  created_at  DateTime @default(now()) @db.Timestamp(0)
+  updated_at  DateTime @default(now()) @db.Timestamp(0)
+
+  @@index([title], map: "idx_resolutions_title")
+}
+
+model users {
+  id            BigInt     @id @default(autoincrement()) @db.UnsignedBigInt
+  full_name     String     @db.VarChar(100)
+  email         String     @unique(map: "email")
+  password_hash String     @db.VarChar(255)
+  role          users_role @default(USER)
+  created_at    DateTime   @default(now()) @db.Timestamp(0)
+  updated_at    DateTime   @default(now()) @db.Timestamp(0)
+  posts         posts[]
+}
+
+model popup_notifications {
+  id         BigInt                     @id @default(autoincrement()) @db.UnsignedBigInt
+  title      String                     @db.VarChar(255)
+  content    String?                    @db.Text
+  image_url  String?                    @db.VarChar(500)
+  start_at   DateTime                   @db.DateTime(0)
+  end_at     DateTime?                  @db.DateTime(0)
+  status     popup_notifications_status @default(active)
+  created_at DateTime                   @default(now()) @db.Timestamp(0)
+  updated_at DateTime                   @default(now()) @db.Timestamp(0)
+
+  @@index([status, start_at, end_at, id(sort: Desc)], map: "idx_popup_active_time")
+}
+
+enum users_role {
+  SUPER_ADMIN
+  USER
+}
+
+enum feedbacks_status {
+  PENDING
+  PROCESSING
+  RESOLVED
+}
+
+enum banners_status {
+  active
+  off
+}
+
+enum popup_notifications_status {
+  active
+  off
+}
