@@ -67,10 +67,10 @@ export class PostEditorService {
     userId: string,
   ) {
     const resolve = resolveSelection(media, new Set(), files.length);
-    const { title, content, categoryId, authorId } = input;
+    const { title, content, categoryId } = input;
     return withPostImageUploads(this.storage, files, (urls) =>
       this.posts.create(
-        { title, content, categoryId, authorId, ...resolve(urls) },
+        { title, content, categoryId, ...resolve(urls) },
         userId,
       ),
     );

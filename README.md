@@ -185,6 +185,7 @@ The editor endpoints require `X-Requested-With: XMLHttpRequest`. Send
 post fields as a JSON string in `payload` and repeat the multipart
 `images` field for each new file. Up to 10 new files can be attached per
 request, with a 2 MiB limit per input image and per converted WebP.
+`POST /posts/editor` assigns the signed-in account as the author.
 
 Use `gallery` to specify image order and `cover` for the thumbnail. A
 new image is referenced by its zero-based index in the uploaded files.

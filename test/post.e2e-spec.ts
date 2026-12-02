@@ -128,7 +128,7 @@ describe('Post management (e2e)', () => {
     expect(transaction).not.toHaveBeenCalled();
   });
 
-  it('converts newly selected images and saves the selected cover with the post', async () => {
+  it('uses the signed-in author and saves the selected cover with the post', async () => {
     const http = request(app.getHttpServer());
     const source = sharp({
       create: { width: 2, height: 2, channels: 3, background: 'red' },
@@ -153,6 +153,7 @@ describe('Post management (e2e)', () => {
           title: record.title,
           content: record.content,
           categoryId: '2',
+          authorId: '99',
           gallery: [0, 1],
           cover: 1,
         }),
@@ -160,6 +161,11 @@ describe('Post management (e2e)', () => {
       .attach('images', png, 'one.png')
       .attach('images', jpg, 'two.jpg')
       .expect(201);
+    expect(posts.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ author_id: caller.id }),
+      }),
+    );
     expect(response.body.thumbnailUrl).toBe(fileRoute + 'b.webp');
     expect(response.body.imageUrls).toEqual([
       fileRoute + 'a.png',
