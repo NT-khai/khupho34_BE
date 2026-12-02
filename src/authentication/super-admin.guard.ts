@@ -3,7 +3,7 @@ import {
   type CanActivate,
   type ExecutionContext,
 } from '@nestjs/common';
-import type { AuthUser } from '../authentication/auth-payload.js';
+import type { AuthUser } from './auth-payload.js';
 import { users_role } from '../generated/prisma/enums.js';
 
 @Injectable()

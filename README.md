@@ -96,6 +96,24 @@ User IDs are decimal strings. Responses include id, fullName, email, role,
 createdAt, and updatedAt. A missing user returns 404 and a duplicate email
 returns 409.
 
+## Category management
+
+All category endpoints require the access cookie of a current SUPER_ADMIN.
+An invalid session returns 401 and a signed-in user without the role receives 403.
+
+| Endpoint | Input | Success |
+| --- | --- | --- |
+| POST /categories | JSON with name, slug, and optional logoUrl | 201 with the new category |
+| GET /categories | | 200 with the category list |
+| GET /categories/:id | | 200 with the category |
+| PATCH /categories/:id | JSON with one or more of name, slug, and logoUrl | 200 with the updated category |
+| DELETE /categories/:id | | 204 |
+
+Category IDs are decimal strings. Slugs use lowercase letters, digits, and
+hyphens between segments. Set logoUrl to null to remove the logo reference.
+A missing category returns 404. Duplicate names or slugs and deletion of a
+category referenced by posts return 409.
+
 ## Run tests
 
 ```bash
