@@ -49,23 +49,50 @@ $ npm run start:dev
 $ npm run start:prod
 ```
 
+## API reference
+
+With the example environment, the API base URL is `http://localhost:3001`.
+Paths below are relative to the API origin. The frontend can forward selected
+routes through its own origin.
+
+- IDs in path parameters and JSON are decimal strings representing positive
+  unsigned 64-bit integers. Timestamps in responses are ISO 8601 strings.
+- Send `Content-Type: application/json` for JSON writes. A PATCH body must
+  contain at least one editable field. An omitted field keeps its current
+  value. Send `null` only for fields documented as nullable.
+- Administrative endpoints require the `access_token` cookie and the current
+  `SUPER_ADMIN` role. A missing or invalid session returns `401`. A valid
+  session with insufficient privileges returns `403`.
+- Invalid fields or IDs return `400`, missing resources return `404`, and
+  supported endpoints return `415` for an unexpected content type. A
+  `204` response has an empty body.
+
+### Root
+
+| Endpoint | Access | Success |
+| --- | --- | --- |
+| `GET /` | Public | `200` with the string `Hello World!` |
+
 ## Authentication
 
 Set `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` to two different values in
 `.env`. Each secret requires at least 32 bytes. Generate each value with
 `node -p "require('node:crypto').randomBytes(32).toString('hex')"`.
-For an existing database that only supports the `SUPER_ADMIN` role, run
-`npx prisma db execute --file prisma/sql/add-user-role.sql` once to add the
-`USER` role used by public registration. Registration hashes passwords with
+The MySQL `users.role` enum must include `USER` for public registration.
+Registration hashes passwords with
 scrypt, and login also accepts existing bcrypt hashes. Registration and login
 each allow 10 requests per minute per IP address.
 
-| Endpoint | Input | Response |
-| --- | --- | --- |
-| `POST /auth/register` | JSON with `fullName`, `email`, and `password` (12–128 characters) | `201` with `id`, `fullName`, `email`, and `role`. |
-| `POST /auth/login` | `application/json` with `email` and `password` | `200` with `id`, `role`, and `full_name`. Sets both auth cookies. |
-| `POST /auth/refresh` | `refresh_token` cookie, empty body | `204`. Replaces the `access_token` cookie. |
-| `GET /auth/me` | `access_token` cookie | `200` with `id`, `role`, and `full_name` |
+| Endpoint | Access | Input | Success |
+| --- | --- | --- | --- |
+| `POST /auth/register` | Public | JSON with `fullName` (1–100 characters), `email` (up to 191), and `password` (12–128) | `201` with `id`, `fullName`, `email`, and role `USER` |
+| `POST /auth/login` | Public | JSON with `email` and `password` (1–128 characters) | `200` with `id`, `role`, and `full_name`. Sets both auth cookies. |
+| `POST /auth/refresh` | `refresh_token` cookie | Empty body | `204`. Replaces the `access_token` cookie. |
+| `GET /auth/me` | `access_token` cookie | — | `200` with `id`, `role`, and `full_name` |
+
+A duplicate registration email returns `409`. Invalid credentials or an
+invalid refresh cookie return `401`. The login and registration limits
+return `429` when exceeded.
 
 Both cookies use `HttpOnly` and `SameSite=Strict`. The refresh cookie is scoped
 to `/auth/refresh`. In production (`NODE_ENV=production`), both cookies use
@@ -96,6 +123,11 @@ User IDs are decimal strings. Responses include id, fullName, email, role,
 createdAt, and updatedAt. A missing user returns 404 and a duplicate email
 returns 409.
 
+`fullName` is 1–100 characters, `email` is a valid email of up to 191
+characters, and `password` is 12–128 characters. `role` accepts `USER` or
+`SUPER_ADMIN`. The list is ordered by ID ascending. Deletion can return
+`409` if another record prevents it.
+
 ## Category management
 
 All category endpoints require the access cookie of a current SUPER_ADMIN.
@@ -117,6 +149,10 @@ to remove the logo reference.
 A missing category returns 404. Duplicate names or slugs and deletion of a
 category referenced by posts return 409.
 
+`name` and `slug` accept 1–150 characters. `logoUrl` accepts a string of
+1–500 characters or `null`. Category objects contain `id`, `name`, `slug`,
+`logoUrl`, `createdAt`, and `updatedAt`. The list is ordered by ID ascending.
+
 ## Post management
 
 All post endpoints require the access cookie of a current SUPER_ADMIN.
@@ -136,6 +172,12 @@ thumbnail. Passing imageUrls on PATCH replaces the gallery in the supplied
 order. An empty array clears it. A missing post returns 404 and an invalid
 category or author reference returns 409.
 
+`title` accepts 1–255 characters. `content` must contain non-whitespace
+text. `thumbnailUrl` accepts up to 500 characters, and `imageUrls` is an
+array of URL strings of up to 500 characters each. Post objects contain
+`id`, `categoryId`, `authorId`, `title`, `content`, `thumbnailUrl`,
+`imageUrls`, `likesCount`, `publishedAt`, `createdAt`, and `updatedAt`.
+
 ## Post image management
 
 All post image endpoints and uploaded files require the access cookie of a
@@ -148,12 +190,18 @@ current SUPER_ADMIN. IDs are decimal strings.
 | GET /posts/:postId/images/:imageId | | 200 with the image record |
 | PATCH /posts/:postId/images/:imageId | JSON with imageUrl or sortOrder | 200 with the updated image record |
 | DELETE /posts/:postId/images/:imageId | | 204 |
+| GET /uploads/post-images/:filename | Server-generated WebP filename from the returned `imageUrl` | 200 with `image/webp` |
 
 Send X-Requested-With: XMLHttpRequest with the upload. Repeat the images
 field for multiple files. One request accepts up to 10 files, and each
 input file and converted WebP must be at most 2 MiB (2,097,152 bytes).
 Oversized files return 413 and unsupported images return 415. Uploads are
 appended to the gallery in request order.
+
+Each image record contains `id`, `postId`, `imageUrl`, `sortOrder`, and
+`createdAt`. PATCH accepts `imageUrl` (1–500 characters) or `sortOrder`
+(an integer from 0 to 4294967295). A missing post, image, or file returns
+`404`. Upload requests missing the required header return `403`.
 
 Files are stored under uploads/post-images by default. Set
 POST_IMAGE_UPLOAD_DIR to a persistent directory in a deployment.
@@ -179,33 +227,75 @@ Valid Vietnamese phone numbers are stored in +84 format. For each post and
 phone number, matching content within 10 minutes returns 409, and a fourth
 comment within one minute returns 429.
 
+The body accepts `fullName` (1–150 characters), `phone` (up to 40 before
+normalization), and `content` (1–16000). Comment objects contain `id`,
+`postId`, `fullName`, `phone`, `content`, `likesCount`, `createdAt`,
+and `updatedAt`. A missing post or a comment outside that post returns
+`404`.
+
 ## Feedback, resolution, and banner management
 
 All endpoints in this section require the access cookie of a current
-SUPER_ADMIN. Each resource supports POST and GET on its collection path,
-and GET, PATCH, and DELETE on its path with a decimal ID. Creation returns
-201, reading and updating return 200, and deletion returns 204.
-
-| Collection | Required fields on create | Optional fields |
-| --- | --- | --- |
-| /feedbacks | title, content, senderName, senderPhone, location | imageUrl, status |
-| /resolutions | title, pdfUrl | issuedAt |
-| /banners | imageUrl | linkUrl, status, sortOrder |
+SUPER_ADMIN. Detail, update, and delete requests return `404` for a missing
+record.
 
 Send at least one editable field on PATCH. Use null to clear a feedback
 imageUrl or banner linkUrl. Image, PDF, and destination fields accept
-HTTP(S) URLs or root-relative paths.
+HTTP(S) URLs or root-relative paths of up to 500 characters.
+
+### Feedback
+
+| Endpoint | Input | Success |
+| --- | --- | --- |
+| `POST /feedbacks` | JSON with `title`, `content`, `senderName`, `senderPhone`, `location`. Optional `imageUrl` and `status`. | `201` with the new feedback |
+| `GET /feedbacks` | — | `200` with feedback, newest first |
+| `GET /feedbacks/:id` | — | `200` with the feedback |
+| `PATCH /feedbacks/:id` | One or more creation fields | `200` with the updated feedback |
+| `DELETE /feedbacks/:id` | — | `204` |
 
 Feedback status is PENDING, PROCESSING, or RESOLVED and starts as PENDING
 by default. The API applies the same name and Vietnamese phone validation
 as comments. The same phone, title, content, and location within 10 minutes
 returns 409. A fourth feedback submission from the same phone within one
-minute returns 429. The list is newest first.
+minute returns 429. A retryable database conflict that persists returns
+`503`.
+
+`title` and `location` accept 1–255 characters, `content` accepts 1–16000,
+`senderName` accepts 1–150, and `senderPhone` accepts up to 40 before
+normalization. Feedback objects contain `id`, `title`, `content`,
+`imageUrl`, `senderName`, `senderPhone`, `location`, `status`,
+`createdAt`, and `updatedAt`.
+
+### Resolutions
+
+| Endpoint | Input | Success |
+| --- | --- | --- |
+| `POST /resolutions` | JSON with `title` (1–255 characters) and `pdfUrl`. Optional `issuedAt`. | `201` with the new resolution |
+| `GET /resolutions` | — | `200` with resolutions, newest issuance first |
+| `GET /resolutions/:id` | — | `200` with the resolution |
+| `PATCH /resolutions/:id` | One or more of `title`, `pdfUrl`, and `issuedAt` | `200` with the updated resolution |
+| `DELETE /resolutions/:id` | — | `204` |
 
 Resolution issuedAt accepts an ISO date or a timestamp with a timezone.
-The database supplies the current time when it is omitted. Resolutions
-are listed by issuance date, newest first. Banner status is active or off,
-with active as the default. Banners are listed by ascending sortOrder.
+For example, use `2026-12-02` or `2026-12-02T08:00:00+07:00`. The
+database supplies the current time when it is omitted. Resolution objects
+contain `id`, `title`, `pdfUrl`, `likesCount`, `issuedAt`, `createdAt`,
+and `updatedAt`.
+
+### Banners
+
+| Endpoint | Input | Success |
+| --- | --- | --- |
+| `POST /banners` | JSON with `imageUrl`. Optional `linkUrl`, `status`, and `sortOrder`. | `201` with the new banner |
+| `GET /banners` | — | `200` with banners, ordered by ascending `sortOrder` |
+| `GET /banners/:id` | — | `200` with the banner |
+| `PATCH /banners/:id` | One or more of `imageUrl`, `linkUrl`, `status`, and `sortOrder` | `200` with the updated banner |
+| `DELETE /banners/:id` | — | `204` |
+
+Banner status is `active` or `off`, with `active` as the default.
+`sortOrder` defaults to 0 and accepts integers through 4294967295.
+Banner objects contain `id`, `imageUrl`, `linkUrl`, `status`,
+`sortOrder`, `createdAt`, and `updatedAt`.
 
 ## Image conversion
 
@@ -225,7 +315,9 @@ python -m pip install -r requirements.txt
 Set SPEECH_PYTHON to use a particular Python executable, such as a virtual
 environment's interpreter. For Next.js on port 3000, set PORT=3001 locally.
 
-POST /speech requires the SUPER_ADMIN access cookie and accepts JSON.
+| Endpoint | Access | Input | Success |
+| --- | --- | --- | --- |
+| `POST /speech` | `SUPER_ADMIN` | JSON with `text` and optional `voice`, `rate`, and `merge` | `200` with an MP3 or ZIP attachment |
 
 ~~~json
 {
@@ -238,8 +330,14 @@ POST /speech requires the SUPER_ADMIN access cookie and accepts JSON.
 
 Only text is required, with a limit of 20,000 characters per request.
 The defaults are Hoai My, a 10% speed increase, and merged MP3 output.
-Choose vi-VN-NamMinhNeural for the male voice. Set merge to false for a ZIP
-of MP3 parts of up to 5,000 input characters each.
+Choose `vi-VN-NamMinhNeural` for the male voice. The rate is an integer
+from −50 to 100. With `merge: true`, the attachment is `giong-noi.mp3`
+with type `audio/mpeg`. With `merge: false`, it is `giong-noi.zip` with
+type `application/zip`, containing MP3 parts of up to 5,000 input characters.
+
+Synthesis returns `429` when both worker slots are busy, `502` when audio
+generation fails, `503` when the worker is unavailable, and `504` when
+the operation exceeds three minutes.
 
 The worker sends text to Microsoft's online Edge TTS service and requires
 outbound internet access. The API buffers the result in memory, returns it
@@ -259,6 +357,13 @@ only return articles whose publication date has passed.
 | GET /public/news/images/:filename | WebP referenced by a category logo or published article |
 
 The administrative endpoints retain their SUPER_ADMIN requirement.
+
+Each category contains `slug`, `name`, and `logoUrl`. Category detail
+adds `posts`. A post summary contains `id`, `title`, `publishedAt`,
+and `thumbnailUrl`. The latest-post list also includes `category`.
+Article detail includes `category`, `content`, and `imageUrls` in
+gallery order. A missing category or article, an article outside its
+category, or an image without a public reference returns `404`.
 
 ## Run tests
 
