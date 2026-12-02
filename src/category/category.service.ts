@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -7,6 +8,18 @@ import {
 import { Prisma, type categories } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateCategoryDto, UpdateCategoryDto } from './category.dto.js';
+
+function generateCategorySlug(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{M}+/gu, '')
+    .replace(/đ/g, 'd')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+  return slug || 'category-' + randomUUID();
+}
 
 function toResponse(category: categories) {
   return {
@@ -42,7 +55,11 @@ export class CategoryService {
   async create(input: CreateCategoryDto) {
     try {
       const category = await this.prisma.client.categories.create({
-        data: { name: input.name, slug: input.slug, logo_url: input.logoUrl },
+        data: {
+          name: input.name,
+          slug: input.slug ?? generateCategorySlug(input.name),
+          logo_url: input.logoUrl,
+        },
       });
       return toResponse(category);
     } catch (error) {

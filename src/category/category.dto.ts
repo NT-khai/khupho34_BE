@@ -23,13 +23,14 @@ export class CreateCategoryDto extends CategoryLogoDto {
   @Length(1, 150)
   name!: string;
 
+  @ValidateIf((_, value) => value !== undefined)
   @Transform(({ value }) =>
     typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
   @IsString()
   @Length(1, 150)
   @Matches(slugPattern)
-  slug!: string;
+  slug?: string;
 }
 
 export class UpdateCategoryDto extends CategoryLogoDto {

@@ -106,6 +106,19 @@ describe('Category management (e2e)', () => {
     expect(categories.create).toHaveBeenCalledWith({
       data: { name: record.name, slug: record.slug, logo_url: record.logo_url },
     });
+    categories.create.mockResolvedValueOnce({
+      ...record,
+      name: 'Điểm tin',
+      slug: 'diem-tin',
+    });
+    await http
+      .post('/categories')
+      .set('Cookie', accessCookie)
+      .send({ name: 'Điểm tin' })
+      .expect(201, { ...view, name: 'Điểm tin', slug: 'diem-tin' });
+    expect(categories.create).toHaveBeenLastCalledWith({
+      data: { name: 'Điểm tin', slug: 'diem-tin', logo_url: undefined },
+    });
     await http
       .get('/categories')
       .set('Cookie', accessCookie)
