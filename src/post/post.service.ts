@@ -80,12 +80,36 @@ export class PostService {
     }
   }
 
-  async list() {
+  async list(rawPage?: string) {
+    if (rawPage === undefined) {
+      const posts = await this.prisma.client.posts.findMany({
+        orderBy: [{ published_at: 'desc' }, { id: 'desc' }],
+        include: includeImages,
+      });
+      return posts.map(toResponse);
+    }
+
+    const pageSize = 5;
+    const total = await this.prisma.client.posts.count();
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
+    const parsedPage = Number.parseInt(rawPage, 10);
+    const requestedPage =
+      Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
+    const page = Math.min(requestedPage, totalPages);
+
     const posts = await this.prisma.client.posts.findMany({
       orderBy: [{ published_at: 'desc' }, { id: 'desc' }],
       include: includeImages,
+      skip: (page - 1) * pageSize,
+      take: pageSize,
     });
-    return posts.map(toResponse);
+    return {
+      posts: posts.map(toResponse),
+      page,
+      pageSize,
+      total,
+      totalPages,
+    };
   }
 
   async get(id: bigint) {

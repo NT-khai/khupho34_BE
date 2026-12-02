@@ -50,8 +50,12 @@ export class NewsController {
   }
 
   @Get('posts')
-  listLatestPosts() {
-    return this.news.listLatestPosts();
+  @Header('Cache-Control', 'no-store')
+  listLatestPosts(
+    @Query('q') query?: string,
+    @Query('page') page?: string,
+  ) {
+    return this.news.listLatestPosts(query, page);
   }
 
   @Get('categories/:slug/posts/:id')

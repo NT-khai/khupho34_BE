@@ -11,6 +11,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
   UnsupportedMediaTypeException,
   UploadedFiles,
@@ -144,8 +145,8 @@ export class PostController {
 
   @Get()
   @Header('Cache-Control', 'no-store')
-  list() {
-    return this.posts.list();
+  list(@Query('page') page?: string) {
+    return this.posts.list(page);
   }
 
   @Get(':id')

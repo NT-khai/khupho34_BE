@@ -93,7 +93,8 @@ describe('Public news (e2e)', () => {
     categories.findUnique.mockResolvedValue(category);
     posts.count
       .mockResolvedValueOnce(12)
-      .mockResolvedValueOnce(1);
+      .mockResolvedValueOnce(1)
+      .mockResolvedValueOnce(7);
     posts.findMany
       .mockResolvedValueOnce([post])
       .mockResolvedValueOnce([{ ...post, title: 'Bài viết test' }])
@@ -153,14 +154,26 @@ describe('Public news (e2e)', () => {
     );
     expect(posts.count.mock.calls[1][0].where).not.toHaveProperty('OR');
 
-    await http.get('/public/news/posts').expect(200, [
-      {
-        ...postView,
-        content: 'Nội dung mới nhất',
-        commentsCount: 1,
-        category: categoryView,
-      },
-    ]);
+    await http.get('/public/news/posts?page=2').expect(200, {
+      posts: [
+        {
+          ...postView,
+          content: 'Nội dung mới nhất',
+          commentsCount: 1,
+          category: categoryView,
+        },
+      ],
+      page: 2,
+      pageSize: 5,
+      total: 7,
+      totalPages: 2,
+    });
+    expect(posts.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        skip: 5,
+        take: 5,
+      }),
+    );
   });
 
   it('scopes a published article to its category and returns gallery and public comments', async () => {

@@ -77,6 +77,24 @@ function toPublicComment(
   };
 }
 
+const defaultPageSize = 5;
+
+function parsePagination(rawPage: string | undefined, total: number, pageSize = defaultPageSize) {
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const parsedPage = Number.parseInt(rawPage ?? '', 10);
+  const requestedPage =
+    Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
+  const page = Math.min(requestedPage, totalPages);
+  return {
+    page,
+    pageSize,
+    total,
+    totalPages,
+    skip: (page - 1) * pageSize,
+    take: pageSize,
+  };
+}
+
 @Injectable()
 export class NewsService {
   constructor(
@@ -126,20 +144,18 @@ export class NewsService {
       ...(query ? { title: { contains: query } } : {}),
     };
 
-    const pageSize = 5;
     const total = await this.prisma.client.posts.count({ where: wherePosts });
-    const totalPages = Math.max(1, Math.ceil(total / pageSize));
-    const parsedPage = Number.parseInt(rawPage ?? '', 10);
-    const requestedPage =
-      Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
-    const page = Math.min(requestedPage, totalPages);
+    const { page, pageSize, totalPages, skip, take } = parsePagination(
+      rawPage,
+      total,
+    );
 
     const posts = await this.prisma.client.posts.findMany({
       where: wherePosts,
       select: postFields,
       orderBy: latestFirst,
-      skip: (page - 1) * pageSize,
-      take: pageSize,
+      skip,
+      take,
     });
 
     return {
@@ -152,9 +168,20 @@ export class NewsService {
     };
   }
 
-  async listLatestPosts() {
+  async listLatestPosts(rawQuery?: string, rawPage?: string) {
+    const query = rawQuery?.trim().slice(0, 120) ?? '';
+    const wherePosts: Prisma.postsWhereInput = {
+      published_at: { lte: new Date() },
+      ...(query ? { title: { contains: query } } : {}),
+    };
+    const total = await this.prisma.client.posts.count({ where: wherePosts });
+    const { page, pageSize, totalPages, skip, take } = parsePagination(
+      rawPage,
+      total,
+    );
+
     const posts = await this.prisma.client.posts.findMany({
-      where: { published_at: { lte: new Date() } },
+      where: wherePosts,
       select: {
         ...postFields,
         content: true,
@@ -162,14 +189,21 @@ export class NewsService {
         _count: { select: { comments: true } },
       },
       orderBy: latestFirst,
-      take: 6,
+      skip,
+      take,
     });
-    return posts.map((post) => ({
-      ...toPost(post),
-      content: post.content,
-      commentsCount: post._count.comments,
-      category: toCategory(post.categories),
-    }));
+    return {
+      posts: posts.map((post) => ({
+        ...toPost(post),
+        content: post.content,
+        commentsCount: post._count.comments,
+        category: toCategory(post.categories),
+      })),
+      page,
+      pageSize,
+      total,
+      totalPages,
+    };
   }
 
   async getPost(slug: string, id: bigint) {
