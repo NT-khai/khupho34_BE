@@ -5,6 +5,7 @@ on:
     branches: [main]
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -27,3 +28,42 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run test:e2e
+
+  deploy:
+    name: Request production deployment
+    needs: verify
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    steps:
+      - name: Call production deploy hook
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
+        run: |
+          main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
+            echo "::notice::Skipping deploy because main has a newer commit."
+            exit 0
+          fi
+
+          if [[ "$DEPLOY_HOOK_URL" != https://* ]]; then
+            echo "::error::Set DEPLOY_HOOK_URL to the production HTTPS deploy hook."
+            exit 1
+          fi
+
+          if ! status=$(curl --silent --fail --max-time 30 --proto '=https' \
+              --request POST --output /dev/null --write-out '%{http_code}' -- "$DEPLOY_HOOK_URL"); then
+            echo "::error::The production deploy hook request failed."
+            exit 1
+          fi
+          if [[ "$status" != 2[0-9][0-9] ]]; then
+            echo "::error::The production deploy hook returned HTTP $status."
+            exit 1
+          fi
+          echo "Hosting accepted the deployment request."
