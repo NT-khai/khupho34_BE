@@ -11,16 +11,23 @@ export function requireJson(request: Request): void {
   }
 }
 
+export function parseUnsignedBigIntId(
+  value: string,
+  resourceName: string,
+): bigint {
+  if (
+    !/^[1-9]\d{0,19}$/.test(value) ||
+    BigInt(value) > 18_446_744_073_709_551_615n
+  ) {
+    throw new BadRequestException('Invalid ' + resourceName + ' ID.');
+  }
+  return BigInt(value);
+}
+
 export class UnsignedBigIntIdPipe implements PipeTransform<string, bigint> {
   constructor(private readonly resourceName: string) {}
 
   transform(value: string): bigint {
-    if (
-      !/^[1-9]\d{0,19}$/.test(value) ||
-      BigInt(value) > 18_446_744_073_709_551_615n
-    ) {
-      throw new BadRequestException('Invalid ' + this.resourceName + ' ID.');
-    }
-    return BigInt(value);
+    return parseUnsignedBigIntId(value, this.resourceName);
   }
 }

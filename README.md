@@ -117,6 +117,25 @@ to remove the logo reference.
 A missing category returns 404. Duplicate names or slugs and deletion of a
 category referenced by posts return 409.
 
+## Post management
+
+All post endpoints require the access cookie of a current SUPER_ADMIN.
+An invalid session returns 401 and a signed-in user without the role receives 403.
+
+| Endpoint | Input | Success |
+| --- | --- | --- |
+| POST /posts | JSON with title, content, categoryId, and optional authorId, thumbnailUrl, and imageUrls | 201 with the new post |
+| GET /posts | | 200 with the posts, newest published first |
+| GET /posts/:id | | 200 with the post |
+| PATCH /posts/:id | JSON with one or more editable fields | 200 with the updated post |
+| DELETE /posts/:id | | 204 |
+
+Post, category, and author IDs use decimal strings. On creation, authorId
+defaults to the signed-in administrator. Use null to clear the author or
+thumbnail. Passing imageUrls on PATCH replaces the gallery in the supplied
+order. An empty array clears it. A missing post returns 404 and an invalid
+category or author reference returns 409.
+
 ## Image conversion
 
 Call convertImageToWebp in src/common/image.ts with the image bytes. It returns
