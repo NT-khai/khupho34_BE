@@ -38,6 +38,12 @@ for your `khupho` database. The Prisma schema was introspected from the existing
 database. Run `npx prisma db pull` to refresh it and `npm run prisma:generate`
 to regenerate the client. Build and development start scripts generate it automatically.
 
+Set `PORT` for the API listener and `FRONTEND_ORIGINS` to the comma-separated
+HTTP(S) origins allowed to use browser CORS requests and the admin notification
+WebSocket. Both values are required at startup. The example lists the local
+frontend addresses. On the deployment, list the actual frontend origins and
+set `API_ORIGIN` in the frontend environment to the backend address it can reach.
+
 ```bash
 # development
 $ npm run start
@@ -441,6 +447,23 @@ $ npm run test:cov
 ```
 
 ## Deployment
+
+### GitHub Actions
+
+The [API workflow](.github/workflows/ci-cd.yml) installs dependencies with Node.js 24,
+generates Prisma Client as part of the build, and runs lint, unit, and e2e tests
+on pull requests and pushes targeting `main`.
+
+To enable production deployment, set the repository Actions variable
+`DEPLOY_ENABLED` to `true`. In the GitHub environment named `production`,
+set the secret `DEPLOY_HOOK_URL` to your hosting service's HTTPS deploy hook
+for this repository's `main` branch. After CI passes on `main`, the workflow
+sends a POST request to that hook. The hosting service performs the deploy.
+Check its deployment logs for the final result.
+
+Configure the database URL, JWT secrets, and persistent upload storage on the
+hosting service. The workflow builds and tests against mocks and leaves
+database schema updates to the deployment process described above.
 
 When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
 

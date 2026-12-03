@@ -8,6 +8,7 @@ import { getAuthCookie } from '../authentication/auth-cookies.js';
 import { validateTokenPayload } from '../authentication/auth-payload.js';
 import { getTokenSecret } from '../authentication/auth.config.js';
 import { AuthService } from '../authentication/auth.service.js';
+import { getFrontendOrigins } from '../environment.js';
 import { users_role } from '../generated/prisma/enums.js';
 
 const socketPath = '/admin/notifications';
@@ -16,10 +17,7 @@ const feedbackEvent = JSON.stringify({ type: 'feedback.created' });
 @Injectable()
 export class FeedbackNotifications implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly sockets = new WebSocketServer({ noServer: true, maxPayload: 1024 });
-  private readonly origins = new Set(
-    (process.env.ADMIN_WS_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000')
-      .split(',').map((origin) => origin.trim()),
-  );
+  private readonly origins = new Set(getFrontendOrigins());
   private readonly alive = new WeakSet<WebSocket>();
   private server?: Server;
   private heartbeat?: NodeJS.Timeout;

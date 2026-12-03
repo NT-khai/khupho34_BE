@@ -110,7 +110,7 @@ describe('Feedback, resolutions, and banners (e2e)', () => {
       ['/banners', bannerInput],
     ] as const) {
       const routes = () => [
-        http.post(path).send(input),
+        ...(path === '/feedbacks' ? [] : [http.post(path).send(input)]),
         http.get(path),
         http.get(path + '/1'),
         http.patch(path + '/1').send(input),
@@ -153,10 +153,9 @@ describe('Feedback, resolutions, and banners (e2e)', () => {
     );
 
     await http
-      .post('/feedbacks')
-      .set('Cookie', cookie)
+      .post('/public/feedbacks')
       .send(feedbackInput)
-      .expect(201, view);
+      .expect(201, { id: '1', status: 'PENDING' });
     expect(transaction).toHaveBeenCalledTimes(2);
     expect(transaction).toHaveBeenLastCalledWith(expect.any(Function), {
       isolationLevel: 'Serializable',
@@ -179,8 +178,7 @@ describe('Feedback, resolutions, and banners (e2e)', () => {
   it('checks names, phones, duplicates, and submission rates for feedback', async () => {
     const http = request(app.getHttpServer());
     await http
-      .post('/feedbacks')
-      .set('Cookie', cookie)
+      .post('/public/feedbacks')
       .send({ ...feedbackInput, senderName: 'aaaaaa' })
       .expect(400);
     await http
@@ -193,16 +191,14 @@ describe('Feedback, resolutions, and banners (e2e)', () => {
       { ...recent, content: ' ĐÈN  ĐƯỜNG HỎNG ' },
     ]);
     await http
-      .post('/feedbacks')
-      .set('Cookie', cookie)
+      .post('/public/feedbacks')
       .send({ ...feedbackInput, senderPhone: '+84 912 345 678' })
       .expect(409);
     feedbacks.findMany.mockResolvedValueOnce(
       [1, 2, 3].map((number) => ({ ...recent, title: 'Title ' + number })),
     );
     await http
-      .post('/feedbacks')
-      .set('Cookie', cookie)
+      .post('/public/feedbacks')
       .send(feedbackInput)
       .expect(429);
     expect(feedbacks.create).not.toHaveBeenCalled();
