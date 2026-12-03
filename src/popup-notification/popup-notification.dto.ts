@@ -1,5 +1,5 @@
 import { applyDecorators } from '@nestjs/common';
-import { IsEnum, IsISO8601, IsOptional, Matches } from 'class-validator';
+import { IsByteLength, IsEnum, IsISO8601, IsOptional, Matches } from 'class-validator';
 import {
   TrimmedText,
   WebResourceUrl,
@@ -22,7 +22,9 @@ class PopupNotificationOptions {
   imageUrl?: string | null;
 
   @IsOptional()
-  @TrimmedText(2000)
+  @TrimmedText(12_000)
+  @IsByteLength(1, 12_000)
+  @Matches(/^(?:khupho-rich-html:v1\n[\s\S]+|[\s\S]{1,2000})$/u)
   content?: string | null;
 
   @IsOptional()
