@@ -38,6 +38,12 @@ for your `khupho` database. The Prisma schema was introspected from the existing
 database. Run `npx prisma db pull` to refresh it and `npm run prisma:generate`
 to regenerate the client. Build and development start scripts generate it automatically.
 
+Set `PORT` for the API listener and `FRONTEND_ORIGINS` to the comma-separated
+HTTP(S) origins allowed to use browser CORS requests and the admin notification
+WebSocket. Both values are required at startup. The example lists the local
+frontend addresses. On the deployment, list the actual frontend origins and
+set `API_ORIGIN` in the frontend environment to the backend address it can reach.
+
 ```bash
 # development
 $ npm run start

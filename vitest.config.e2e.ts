@@ -6,6 +6,7 @@ export default defineConfig({
     env: {
       JWT_ACCESS_SECRET: 'access-secret-for-e2e-tests-only',
       JWT_REFRESH_SECRET: 'refresh-secret-for-e2e-tests-only',
+      FRONTEND_ORIGINS: 'http://frontend.test',
     },
     globals: true,
     root: './',
