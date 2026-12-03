@@ -167,6 +167,31 @@ describe('Popup notifications (e2e)', () => {
     expect(popups.create).toHaveBeenCalledTimes(1);
   });
 
+  it('round-trips formatted content with markup beyond the plain-text limit', async () => {
+    const http = request(app.getHttpServer());
+    const content =
+      'khupho-rich-html:v1\n<p>' +
+      '<span style="color:#b91c1c"><strong>Notice</strong></span> '.repeat(65) +
+      '</p>';
+    const create = (value: string) =>
+      http
+        .post('/popup-notifications/editor')
+        .set('Cookie', cookie)
+        .set('X-Requested-With', 'XMLHttpRequest')
+        .field('payload', JSON.stringify({ title: popup.title, startAt, content: value }));
+
+    popups.create.mockResolvedValue({ ...popup, content });
+    popups.findFirst.mockResolvedValue({ ...popup, content });
+    const created = await create(content).expect(201);
+    expect(created.body.content).toBe(content);
+    expect(popups.create).toHaveBeenCalledWith({ data: expect.objectContaining({ content }) });
+    const active = await http.get('/public/popup-notifications/active').expect(200);
+    expect(active.body.popup.content).toBe(content);
+    await create('a'.repeat(2001)).expect(400);
+    await create('khupho-rich-html:v1\n<p>' + 'ế'.repeat(4000) + '</p>').expect(400);
+    expect(popups.create).toHaveBeenCalledTimes(1);
+  });
+
   it('can clear an end date and validates schedule changes as a pair', async () => {
     const http = request(app.getHttpServer());
     const path = '/popup-notifications/12/editor';

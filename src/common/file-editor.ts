@@ -9,9 +9,9 @@ import type { Request } from 'express';
 
 const validation = new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true });
 
-export function editorFile(maxBytes: number) {
+export function editorFile(maxBytes: number, maxPayloadBytes = 16 * 1024) {
   return FileInterceptor('file', {
-    limits: { fileSize: maxBytes + 1, fields: 1, fieldSize: 16 * 1024, files: 1 },
+    limits: { fileSize: maxBytes + 1, fields: 1, fieldSize: maxPayloadBytes, files: 1 },
   });
 }
 
