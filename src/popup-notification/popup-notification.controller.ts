@@ -42,7 +42,7 @@ import {
 import { PopupNotificationService } from './popup-notification.service.js';
 
 const resourceId = new UnsignedBigIntIdPipe('popup notification');
-const popupImage = editorFile(maxImageBytes);
+const popupImage = editorFile(maxImageBytes, 32 * 1024);
 
 @Controller('popup-notifications')
 @UseGuards(AuthGuard('jwt'), SuperAdminGuard)
