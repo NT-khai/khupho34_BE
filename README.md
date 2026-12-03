@@ -57,6 +57,12 @@ $ npm run start:prod
 
 ## API reference
 
+For the **Giao diện** admin screen, apply [the site appearance table](prisma/sql/add-site-appearance.sql)
+before deploying. `GET /public/appearance` returns the active settings.
+Administrators read or replace them with `GET /appearance` and
+`PUT /appearance`. The JSON fields are `effect` (`off`, `spring`, `autumn`,
+or `winter`) and `mourning` (boolean).
+
 With the example environment, the API base URL is `http://localhost:3001`.
 Paths below are relative to the API origin. The frontend can forward selected
 routes through its own origin.

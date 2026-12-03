@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { createObserveModule } from '@nestjs/observe';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { AppearanceModule } from './appearance/appearance.module.js';
 import { AuthModule } from './authentication/auth.module.js';
 import { BannerModule } from './banner/banner.module.js';
 import { CategoryModule } from './category/category.module.js';
@@ -35,6 +36,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     PostModule,
     PostImageModule,
     NewsModule,
+    AppearanceModule,
     SpeechModule,
     DashboardModule,
     // Distributed tracing, auto-correlated logs, request/job metrics, error

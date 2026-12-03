@@ -9,6 +9,12 @@ datasource db {
   provider = "mysql"
 }
 
+model site_appearance {
+  id       Int                    @id @db.UnsignedTinyInt
+  effect   site_appearance_effect @default(off)
+  mourning Boolean                @default(false)
+}
+
 model banners {
   id         BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
   image_url  String         @db.VarChar(500)
@@ -135,6 +141,13 @@ model popup_notifications {
   updated_at DateTime                   @default(now()) @db.Timestamp(0)
 
   @@index([status, start_at, end_at, id(sort: Desc)], map: "idx_popup_active_time")
+}
+
+enum site_appearance_effect {
+  off
+  spring
+  autumn
+  winter
 }
 
 enum users_role {
