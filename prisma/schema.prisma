@@ -143,6 +143,21 @@ model popup_notifications {
   @@index([status, start_at, end_at, id(sort: Desc)], map: "idx_popup_active_time")
 }
 
+model work_schedules {
+  id         BigInt                  @id @default(autoincrement()) @db.UnsignedBigInt
+  work_date  DateTime                @db.Date
+  start_time DateTime?               @db.Time(0)
+  title      String                  @db.VarChar(255)
+  content    String?                 @db.Text
+  priority   work_schedules_priority @default(medium)
+  status     work_schedules_status   @default(pending)
+  created_at DateTime                @default(now()) @db.Timestamp(0)
+  updated_at DateTime                @default(now()) @db.Timestamp(0)
+
+  @@index([status, priority, work_date], map: "idx_schedule_status_priority")
+  @@index([work_date, start_time], map: "idx_schedule_date_time")
+}
+
 enum site_appearance_effect {
   off
   spring
@@ -169,4 +184,15 @@ enum banners_status {
 enum popup_notifications_status {
   active
   off
+}
+
+enum work_schedules_priority {
+  low
+  medium
+  high
+}
+
+enum work_schedules_status {
+  pending
+  done
 }

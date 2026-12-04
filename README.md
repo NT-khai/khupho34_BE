@@ -325,6 +325,31 @@ npx prisma db execute --file prisma/sql/add-feedback-images.sql
 npm run prisma:generate
 ~~~
 
+### Work schedules
+
+Open `/admin/work-schedules` to manage work schedules. All endpoints require
+an authenticated `SUPER_ADMIN` account.
+
+| Endpoint | Input | Success |
+| --- | --- | --- |
+| `POST /work-schedules` | JSON with `workDate` and `title`. Optional `startTime`, `content`, `priority`, and `status`. | `201` with the new schedule |
+| `GET /work-schedules` | Optional `page` for pagination at 10 entries per page | `200` with the list or a page of schedules |
+| `GET /work-schedules/:id` | — | `200` with the schedule |
+| `PATCH /work-schedules/week-status` | JSON with `weekStart` (Monday, `YYYY-MM-DD`) and `status` (`done` or `pending`) | `200` with `count` of changed schedules and the week's `items` |
+| `PATCH /work-schedules/:id` | JSON with one or more schedule fields | `200` with the updated schedule |
+| `DELETE /work-schedules/:id` | — | `204` |
+
+Use `YYYY-MM-DD` for `workDate` and `HH:mm` or `HH:mm:ss` for `startTime`.
+Responses use `HH:mm:ss`. Set `startTime` or `content` to `null` to clear it.
+Priorities are `low`, `medium` (default), and `high`. Use `PATCH` with
+`status: "done"` to complete a schedule or `status: "pending"` to reopen it.
+
+For an existing database that needs the table, apply the additive schema update:
+
+~~~bash
+npx prisma db execute --file prisma/sql/add-work-schedules.sql
+~~~
+
 ### Resolutions
 
 | Endpoint | Input | Success |
