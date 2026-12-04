@@ -146,9 +146,7 @@ model popup_notifications {
 model work_schedules {
   id         BigInt                  @id @default(autoincrement()) @db.UnsignedBigInt
   work_date  DateTime                @db.Date
-  session    work_schedules_session
   start_time DateTime?               @db.Time(0)
-  end_time   DateTime?               @db.Time(0)
   title      String                  @db.VarChar(255)
   content    String?                 @db.Text
   priority   work_schedules_priority @default(medium)
@@ -156,8 +154,8 @@ model work_schedules {
   created_at DateTime                @default(now()) @db.Timestamp(0)
   updated_at DateTime                @default(now()) @db.Timestamp(0)
 
-  @@index([work_date, session, start_time], map: "idx_schedule_date_session")
   @@index([status, priority, work_date], map: "idx_schedule_status_priority")
+  @@index([work_date, start_time], map: "idx_schedule_date_time")
 }
 
 enum site_appearance_effect {
@@ -186,13 +184,6 @@ enum banners_status {
 enum popup_notifications_status {
   active
   off
-}
-
-enum work_schedules_session {
-  morning
-  noon
-  afternoon
-  evening
 }
 
 enum work_schedules_priority {

@@ -18,6 +18,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { ResolutionModule } from './resolution/resolution.module.js';
 import { SpeechModule } from './speech/speech.module.js';
 import { UserModule } from './user/user.module.js';
+import { WorkScheduleModule } from './work-schedule/work-schedule.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -39,6 +40,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AppearanceModule,
     SpeechModule,
     DashboardModule,
+    WorkScheduleModule,
     // Distributed tracing, auto-correlated logs, request/job metrics, error
     // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com,
     // then run `npx @nestjs/observe link` to write your key pair into .env.
