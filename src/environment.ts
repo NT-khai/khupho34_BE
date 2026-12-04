@@ -28,3 +28,37 @@ export function getPort(): number {
   }
   return port;
 }
+
+type R2Variable = 'R2_ENDPOINT' | 'R2_BUCKET' | 'R2_ACCESS_KEY_ID' | 'R2_SECRET_ACCESS_KEY';
+
+function requireR2Variable(name: R2Variable): string {
+  const value = process.env[name]?.trim();
+  if (!value) throw new Error(`${name} is required when STORAGE_DRIVER=r2.`);
+  return value;
+}
+
+export function getStorageConfig() {
+  const driver = process.env.STORAGE_DRIVER?.trim();
+  if (driver === 'local') return { driver } as const;
+  if (driver !== 'r2') throw new Error('STORAGE_DRIVER must be set to local or r2.');
+
+  const endpoint = URL.parse(requireR2Variable('R2_ENDPOINT'));
+  if (
+    !endpoint || endpoint.protocol !== 'https:' ||
+    !endpoint.hostname.endsWith('.r2.cloudflarestorage.com') ||
+    endpoint.username || endpoint.password || endpoint.port ||
+    endpoint.pathname !== '/' || endpoint.search || endpoint.hash
+  ) {
+    throw new Error('R2_ENDPOINT must be the HTTPS S3 API origin from the Cloudflare R2 dashboard.');
+  }
+
+  return {
+    driver,
+    endpoint: endpoint.origin,
+    bucket: requireR2Variable('R2_BUCKET'),
+    credentials: {
+      accessKeyId: requireR2Variable('R2_ACCESS_KEY_ID'),
+      secretAccessKey: requireR2Variable('R2_SECRET_ACCESS_KEY'),
+    },
+  } as const;
+}

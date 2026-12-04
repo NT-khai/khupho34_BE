@@ -7,6 +7,7 @@ export default defineConfig({
       JWT_ACCESS_SECRET: 'access-secret-for-e2e-tests-only',
       JWT_REFRESH_SECRET: 'refresh-secret-for-e2e-tests-only',
       FRONTEND_ORIGINS: 'http://frontend.test',
+      STORAGE_DRIVER: 'local',
     },
     globals: true,
     root: './',
