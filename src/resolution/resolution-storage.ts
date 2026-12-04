@@ -1,15 +1,15 @@
 import { Injectable, Logger, PayloadTooLargeException, UnsupportedMediaTypeException } from '@nestjs/common';
-import { LocalMediaStorage } from '../common/local-media-storage.js';
+import { MediaStorage } from '../common/media-storage.js';
 
 export const resolutionFileRoute = 'uploads/resolutions';
 export const maxResolutionBytes = 10 * 1024 * 1024;
 
 @Injectable()
-export class ResolutionStorage extends LocalMediaStorage {
+export class ResolutionStorage extends MediaStorage {
   private readonly logger = new Logger(ResolutionStorage.name);
 
   constructor() {
-    super(process.env.RESOLUTION_UPLOAD_DIR || resolutionFileRoute, ['.pdf']);
+    super(process.env.RESOLUTION_UPLOAD_DIR || resolutionFileRoute, 'resolutions', ['.pdf']);
   }
 
   async withPdf<T>(file: { buffer: Buffer } | undefined, save: (url?: string) => Promise<T>): Promise<T> {

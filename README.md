@@ -231,8 +231,17 @@ Each image record contains `id`, `postId`, `imageUrl`, `sortOrder`, and
 (an integer from 0 to 4294967295). A missing post, image, or file returns
 `404`. Upload requests missing the required header return `403`.
 
-Files are stored under uploads/post-images by default. Set
-POST_IMAGE_UPLOAD_DIR to a persistent directory in a deployment.
+With `STORAGE_DRIVER=local`, image and PDF uploads are stored on disk. Set
+`POST_IMAGE_UPLOAD_DIR` and `RESOLUTION_UPLOAD_DIR` to override the directories
+in `.env.example`.
+
+With `STORAGE_DRIVER=r2`, set `R2_ENDPOINT`, `R2_BUCKET`,
+`R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` for the API. Use a private bucket
+and a separate bucket and access key for each environment. The API serves the
+same file URLs after the switch. Files already on disk must be uploaded again
+or copied to the bucket as `post-images/<filename>` or
+`resolutions/<filename>` to remain accessible in R2 mode.
+
 Read the converted bytes from the returned imageUrl. Deleting a gallery
 record leaves the underlying file available to other posts that reference it.
 
