@@ -22,9 +22,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # Giá trị giả: generate/validate không kết nối DB thật.
-      # Nếu e2e cần DB thật, thay bằng service Postgres.
-      DATABASE_URL: postgresql://user:password@localhost:5432/db
+      DATABASE_URL: mysql://khupho:ci-password@127.0.0.1:3306/khupho_ci
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: khupho_ci
+          MYSQL_USER: khupho
+          MYSQL_PASSWORD: ci-password
+          MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -45,6 +58,8 @@ jobs:
         run: |
           npx prisma validate
           npx prisma generate
+      - name: Apply Prisma migrations to clean MySQL
+        run: npm run prisma:migrate:deploy
       - run: npm run build
       - name: Verify Python speech worker
         run: |
@@ -55,7 +70,7 @@ jobs:
       - run: npm run test:e2e
 
   deploy:
-    name: Sync database schema and request production deployment
+    name: Request production deployment
     needs: verify
     if: >-
       ${{ github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true' &&
@@ -82,24 +97,20 @@ jobs:
           fi
 
       - uses: actions/checkout@v7
-        if: steps.latest.outputs.latest == 'true'
+        if: steps.latest.outputs.latest == 'true' && vars.PRISMA_MIGRATE_ON_HOST != 'true'
         with:
           persist-credentials: false
       - uses: actions/setup-node@v7
-        if: steps.latest.outputs.latest == 'true'
+        if: steps.latest.outputs.latest == 'true' && vars.PRISMA_MIGRATE_ON_HOST != 'true'
         with:
           node-version: 24
           cache: npm
       - name: Install dependencies
-        if: steps.latest.outputs.latest == 'true'
-        env:
-          # URL giả cho postinstall (prisma generate); URL production thật
-          # chỉ được cấp cho bước db push bên dưới.
-          DATABASE_URL: postgresql://user:password@localhost:5432/db
+        if: steps.latest.outputs.latest == 'true' && vars.PRISMA_MIGRATE_ON_HOST != 'true'
         run: npm ci
 
-      - name: Sync Prisma schema to production database
-        if: steps.latest.outputs.latest == 'true'
+      - name: Apply Prisma migrations to production database
+        if: steps.latest.outputs.latest == 'true' && vars.PRISMA_MIGRATE_ON_HOST != 'true'
         shell: bash
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -108,7 +119,7 @@ jobs:
             echo "::error::Set DATABASE_URL in the production environment secrets."
             exit 1
           fi
-          npx prisma db push
+          npm run prisma:migrate:deploy
 
       - name: Call production deploy hook
         if: steps.latest.outputs.latest == 'true'

@@ -8,6 +8,7 @@
   "type": "module",
   "scripts": {
     "prisma:generate": "prisma generate",
+    "prisma:migrate:deploy": "prisma migrate deploy",
     "prebuild": "npm run prisma:generate",
     "build": "nest build",
     "deploy": "nest deploy",
@@ -19,6 +20,7 @@
     "prestart:debug": "npm run prisma:generate",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
+    "start:deploy": "npm run prisma:migrate:deploy && npm run start:prod",
     "lint": "oxlint --type-aware src/ test/",
     "test": "vitest run",
     "test:watch": "vitest",

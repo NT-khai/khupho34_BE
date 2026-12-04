@@ -57,8 +57,8 @@ $ npm run start:prod
 
 ## API reference
 
-For the **Giao diện** admin screen, apply [the site appearance table](prisma/sql/add-site-appearance.sql)
-before deploying. `GET /public/appearance` returns the active settings.
+The Prisma migrations create the table for the **Giao diện** admin screen.
+`GET /public/appearance` returns the active settings.
 Administrators read or replace them with `GET /appearance` and
 `PUT /appearance`. The JSON fields are `effect` (`off`, `spring`, `autumn`,
 or `winter`) and `mourning` (boolean).
@@ -501,27 +501,34 @@ for this repository's `main` branch. After CI passes on `main`, the workflow
 sends a POST request to that hook. The hosting service performs the deploy.
 Check its deployment logs for the final result.
 
-Configure the database URL, JWT secrets, and persistent upload storage on the
-hosting service. The normal build and test jobs do not connect to the production
-database.
+Set `DATABASE_URL` on the API service to the MySQL connection string issued by
+Vibe Host. Set `PORT` to the port configured in the hosting panel, set the JWT
+secrets and storage variables, and allow the deployed frontend with
+`FRONTEND_ORIGINS=https://khupho-fe.n1.tinhgon.xyz`. Use
+`https://khupho34-be.n1.tinhgon.xyz` as the frontend's `API_ORIGIN`.
 
-### Initialize a new MySQL database
+### Apply MySQL migrations
 
-1. In the GitHub environment named `production`, add a `DATABASE_URL` secret
-   with the connection string for the new Vibe Host MySQL database. Use an
-   endpoint reachable from the GitHub Actions runner.
-2. In **Actions → API CI/CD → Run workflow**, select `main` and enable
-   `initialize_database`. After verification passes, the job checks the schema
-   and runs `npx prisma db push` only if the database is empty. This run skips
-   the production deploy hook.
-3. Confirm the tables in MySQL, then deploy the API from the Vibe Host panel or
-   run the workflow again with `initialize_database` unchecked and
-   `DEPLOY_ENABLED=true` to use the deploy hook.
+CI applies the committed migrations to a fresh MySQL service. The first
+production migration creates the application tables on an empty database.
 
-To keep existing records, import the MySQL backup with its schema and data
-instead of initializing empty tables. For future production schema changes, use
-reviewed migrations. If Vibe Host only provides an internal MySQL endpoint, run
-the initialization from an environment that can reach it.
+- **MySQL reachable from GitHub Actions.** Set `DATABASE_URL` as a secret in the
+  GitHub `production` environment. The workflow applies pending migrations
+  before calling the deploy hook. Use `npm run start:prod` on the API host.
+- **MySQL reachable only from Vibe Host.** Set the API service start command to
+  `npm run start:deploy` and install with `npm ci --include=dev` so the Prisma
+  CLI is available at startup. Include `prisma.config.ts` and `prisma/` in the
+  deployed files. Set the repository Actions variable `PRISMA_MIGRATE_ON_HOST`
+  to `true` once the hosting command is configured. Prisma then uses the API
+  service's `DATABASE_URL` before Nest starts. The same command works for
+  manual deployments from the hosting panel.
+
+If the production database already has tables from `db push` or a backup,
+verify it matches the initial migration before marking that migration as
+applied with `npx prisma migrate resolve --applied 0_init`. Run this once from
+an environment that can reach the database. An empty database can apply the
+migration directly. The migration creates the schema, so import the original
+data separately if you need existing records.
 
 When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
 
