@@ -10,11 +10,21 @@ on:
 permissions:
   contents: read
 
+# Huỷ các lần chạy CI cũ của cùng một PR khi có commit mới.
+# Không huỷ lần chạy trên main để tránh dừng giữa chừng.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   verify:
     name: Lint, test, and build API
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # Giá trị giả: generate/validate không kết nối DB thật.
+      # Nếu e2e cần DB thật, thay bằng service Postgres.
+      DATABASE_URL: postgresql://user:password@localhost:5432/db
     steps:
       - uses: actions/checkout@v7
         with:
@@ -31,6 +41,10 @@ jobs:
       - name: Install Python dependencies
         run: python -m pip install -r requirements.txt
       - run: npm ci
+      - name: Validate and generate Prisma Client
+        run: |
+          npx prisma validate
+          npx prisma generate
       - run: npm run build
       - name: Verify Python speech worker
         run: |
@@ -78,9 +92,13 @@ jobs:
           cache: npm
       - name: Install dependencies
         if: steps.latest.outputs.latest == 'true'
+        env:
+          # URL giả cho postinstall (prisma generate); URL production thật
+          # chỉ được cấp cho bước db push bên dưới.
+          DATABASE_URL: postgresql://user:password@localhost:5432/db
         run: npm ci
 
-      - name: Sync Prisma schema to database
+      - name: Sync Prisma schema to production database
         if: steps.latest.outputs.latest == 'true'
         shell: bash
         env:
