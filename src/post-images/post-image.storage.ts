@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { LocalMediaStorage } from '../common/local-media-storage.js';
+import { MediaStorage } from '../common/media-storage.js';
 
 export const postImageFileRoute = 'uploads/post-images';
 
@@ -8,8 +8,8 @@ export function postImageContentType(filename: string): 'image/png' | 'image/web
 }
 
 @Injectable()
-export class PostImageStorage extends LocalMediaStorage {
+export class PostImageStorage extends MediaStorage {
   constructor() {
-    super(process.env.POST_IMAGE_UPLOAD_DIR || postImageFileRoute, ['.webp', '.png']);
+    super(process.env.POST_IMAGE_UPLOAD_DIR || postImageFileRoute, 'post-images', ['.webp', '.png']);
   }
 }
