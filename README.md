@@ -502,8 +502,26 @@ sends a POST request to that hook. The hosting service performs the deploy.
 Check its deployment logs for the final result.
 
 Configure the database URL, JWT secrets, and persistent upload storage on the
-hosting service. The workflow builds and tests against mocks and leaves
-database schema updates to the deployment process described above.
+hosting service. The normal build and test jobs do not connect to the production
+database.
+
+### Initialize a new MySQL database
+
+1. In the GitHub environment named `production`, add a `DATABASE_URL` secret
+   with the connection string for the new Vibe Host MySQL database. Use an
+   endpoint reachable from the GitHub Actions runner.
+2. In **Actions → API CI/CD → Run workflow**, select `main` and enable
+   `initialize_database`. After verification passes, the job checks the schema
+   and runs `npx prisma db push` only if the database is empty. This run skips
+   the production deploy hook.
+3. Confirm the tables in MySQL, then deploy the API from the Vibe Host panel or
+   run the workflow again with `initialize_database` unchecked and
+   `DEPLOY_ENABLED=true` to use the deploy hook.
+
+To keep existing records, import the MySQL backup with its schema and data
+instead of initializing empty tables. For future production schema changes, use
+reviewed migrations. If Vibe Host only provides an internal MySQL endpoint, run
+the initialization from an environment that can reach it.
 
 When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
 

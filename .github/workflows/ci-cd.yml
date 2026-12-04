@@ -41,28 +41,63 @@ jobs:
       - run: npm run test:e2e
 
   deploy:
-    name: Request production deployment
+    name: Sync database schema and request production deployment
     needs: verify
-    if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.DEPLOY_ENABLED == 'true' }}
+    if: >-
+      ${{ github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true' &&
+          (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     environment: production
     concurrency:
       group: production
       cancel-in-progress: false
     steps:
-      - name: Call production deploy hook
+      - name: Check this is the latest commit on main
+        id: latest
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          DEPLOY_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
         run: |
           main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
           if [[ "$main_sha" != "$GITHUB_SHA" ]]; then
             echo "::notice::Skipping deploy because main has a newer commit."
-            exit 0
+            echo "latest=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "latest=true" >> "$GITHUB_OUTPUT"
           fi
 
+      - uses: actions/checkout@v7
+        if: steps.latest.outputs.latest == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        if: steps.latest.outputs.latest == 'true'
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        if: steps.latest.outputs.latest == 'true'
+        run: npm ci
+
+      - name: Sync Prisma schema to database
+        if: steps.latest.outputs.latest == 'true'
+        shell: bash
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [[ -z "$DATABASE_URL" ]]; then
+            echo "::error::Set DATABASE_URL in the production environment secrets."
+            exit 1
+          fi
+          npx prisma db push
+
+      - name: Call production deploy hook
+        if: steps.latest.outputs.latest == 'true'
+        shell: bash
+        env:
+          DEPLOY_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
+        run: |
           if [[ "$DEPLOY_HOOK_URL" != https://* ]]; then
             echo "::error::Set DEPLOY_HOOK_URL to the production HTTPS deploy hook."
             exit 1
