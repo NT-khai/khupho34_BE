@@ -6,6 +6,9 @@
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
+  "engines": {
+    "node": "^24.15.0"
+  },
   "scripts": {
     "prisma:generate": "prisma generate",
     "prisma:migrate:deploy": "prisma migrate deploy",
