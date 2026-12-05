@@ -414,14 +414,8 @@ WebP at quality 80.
 
 ## Admin text to speech
 
-Install the worker dependency on the API host with Python 3.9 or later.
-
-~~~bash
-python -m pip install -r requirements.txt
-~~~
-
-Set SPEECH_PYTHON to use a particular Python executable, such as a virtual
-environment's interpreter. For Next.js on port 3000, set PORT=3001 locally.
+`npm ci` installs the Node.js speech client along with the other API dependencies.
+The `only-allow` package supplies the command used by `msedge-tts` during installation.
 
 | Endpoint | Access | Input | Success |
 | --- | --- | --- | --- |
@@ -441,13 +435,14 @@ The defaults are Hoai My, a 10% speed increase, and merged MP3 output.
 Choose `vi-VN-NamMinhNeural` for the male voice. The rate is an integer
 from −50 to 100. With `merge: true`, the attachment is `giong-noi.mp3`
 with type `audio/mpeg`. With `merge: false`, it is `giong-noi.zip` with
-type `application/zip`, containing MP3 parts of up to 5,000 input characters.
+type `application/zip`, containing numbered MP3 parts. Long text is split into
+segments sized for the speech service, with splits at word boundaries when possible.
 
-Synthesis returns `429` when both worker slots are busy, `502` when audio
-generation fails, `503` when the worker is unavailable, and `504` when
+Synthesis returns `429` when both request slots are busy, `502` when audio
+generation fails, `503` when the request is cancelled, and `504` when
 the operation exceeds three minutes.
 
-The worker sends text to Microsoft's online Edge TTS service and requires
+The API sends text to Microsoft's online Edge TTS service and requires
 outbound internet access. The API buffers the result in memory, returns it
 as a download, and keeps no database or disk copy.
 

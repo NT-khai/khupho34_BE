@@ -46,13 +46,6 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.13'
-          cache: pip
-          cache-dependency-path: requirements.txt
-      - name: Install Python dependencies
-        run: python -m pip install -r requirements.txt
       - run: npm ci
       - name: Validate and generate Prisma Client
         run: |
@@ -61,10 +54,6 @@ jobs:
       - name: Apply Prisma migrations to clean MySQL
         run: npm run prisma:migrate:deploy
       - run: npm run build
-      - name: Verify Python speech worker
-        run: |
-          python -m pip check
-          python -c "import edge_tts; import runpy; runpy.run_path('dist/speech/speech-worker.py')"
       - run: npm run lint
       - run: npm test
       - run: npm run test:e2e
