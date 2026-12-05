@@ -468,6 +468,13 @@ Article detail includes `category`, `content`, and `imageUrls` in
 gallery order. A missing category or article, an article outside its
 category, or an image without a public reference returns `404`.
 
+Set `REDIS_URL` on the backend to enable the 60-second cache for published
+article content and the first 20 unfiltered listing pages. Article detail
+checks publication and reads likes and comments from MySQL even on cache hits.
+Successful article writes and category edits or deletion invalidate the
+backend cache. Without Redis, reads fall back to MySQL. Set the connection
+secret in the host environment or in the ignored local `.env` file.
+
 ## Run tests
 
 ```bash

@@ -7,6 +7,7 @@ import {
 import { computePagination } from '../common/pagination.js';
 import { parseUnsignedBigIntId } from '../common/request-validation.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { PublicPostCache } from '../news/public-post-cache.js';
 import { postImageOrder } from '../post-images/post-image-order.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreatePostDto, UpdatePostDto } from './post.dto.js';
@@ -54,7 +55,10 @@ function rethrowPostError(error: unknown): never {
 
 @Injectable()
 export class PostService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly postCache: PublicPostCache,
+  ) {}
 
   async create(input: CreatePostDto, currentUserId: string) {
     const { title, content, thumbnailUrl, imageUrls = [] } = input;
@@ -75,6 +79,7 @@ export class PostService {
         },
         include: includeImages,
       });
+      await this.postCache.invalidate();
       return toResponse(post);
     } catch (error) {
       rethrowPostError(error);
@@ -167,10 +172,11 @@ export class PostService {
           data,
           include: includeImages,
         });
+        await this.postCache.invalidate();
         return toResponse(post);
       }
 
-      return await client.$transaction(async (transaction) => {
+      const updated = await client.$transaction(async (transaction) => {
         const post = await transaction.posts.update({ where: { id }, data });
         await transaction.post_images.deleteMany({ where: { post_id: id } });
         if (imageUrls.length > 0) {
@@ -187,6 +193,8 @@ export class PostService {
         });
         return toResponse({ ...post, post_images: images });
       });
+      await this.postCache.invalidate();
+      return updated;
     } catch (error) {
       rethrowPostError(error);
     }
@@ -198,6 +206,7 @@ export class PostService {
         where: { id },
         select: { id: true },
       });
+      await this.postCache.invalidate();
     } catch (error) {
       rethrowPostError(error);
     }

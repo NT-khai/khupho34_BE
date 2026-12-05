@@ -6,6 +6,7 @@ import { PresenceModule } from '../presence/presence.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { NewsController } from './news.controller.js';
 import { NewsService } from './news.service.js';
+import { PublicPostCacheModule } from './public-post-cache.module.js';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { NewsService } from './news.service.js';
     PostImageModule,
     CommentModule,
     PresenceModule,
+    PublicPostCacheModule,
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }]),
   ],
   controllers: [NewsController],

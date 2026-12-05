@@ -8,6 +8,7 @@ import {
 import { computePagination } from '../common/pagination.js';
 import { Prisma, type categories } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { PublicPostCache } from '../news/public-post-cache.js';
 import type { CreateCategoryDto, UpdateCategoryDto } from './category.dto.js';
 
 function generateCategorySlug(name: string): string {
@@ -51,7 +52,10 @@ function rethrowCategoryError(error: unknown): never {
 
 @Injectable()
 export class CategoryService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly postCache: PublicPostCache,
+  ) {}
 
   async create(input: CreateCategoryDto) {
     try {
@@ -117,6 +121,7 @@ export class CategoryService {
         where: { id },
         data: { name, slug, logo_url: logoUrl, updated_at: new Date() },
       });
+      await this.postCache.invalidate();
       return toResponse(category);
     } catch (error) {
       rethrowCategoryError(error);
@@ -129,6 +134,7 @@ export class CategoryService {
         where: { id },
         select: { id: true },
       });
+      await this.postCache.invalidate();
     } catch (error) {
       rethrowCategoryError(error);
     }
