@@ -8,6 +8,7 @@ import {
   postImageFileRoute,
 } from '../post-images/post-image.storage.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { PublicPostCache } from './public-post-cache.js';
 
 const categoryFields = {
   slug: true,
@@ -57,12 +58,18 @@ function toPost(post: Prisma.postsGetPayload<{ select: typeof postFields }>) {
   return {
     id: post.id.toString(),
     title: post.title,
-    publishedAt: post.published_at,
-    createdAt: post.created_at,
+    publishedAt: post.published_at.toISOString(),
+    createdAt: post.created_at.toISOString(),
     thumbnailUrl: post.thumbnail_url,
     likesCount: post.likes_count,
   };
 }
+
+type PostContent = Omit<ReturnType<typeof toPost>, 'likesCount'> & {
+  content: string;
+  category: ReturnType<typeof toCategory>;
+  imageUrls: string[];
+};
 
 function toPublicComment(
   comment: Prisma.commentsGetPayload<{ select: typeof publicCommentFields }>,
@@ -78,6 +85,16 @@ function toPublicComment(
 }
 
 const defaultPageSize = 5;
+
+function cacheablePage(rawQuery?: string, rawPage?: string) {
+  if (rawQuery?.trim()) return undefined;
+  const page = rawPage ?? '1';
+  return /^(?:[1-9]|1\d|20)$/.test(page) ? page : undefined;
+}
+
+function cacheableSlug(slug: string) {
+  return slug.length <= 255 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
+}
 
 function parsePagination(
   rawPage: string | undefined,
@@ -105,6 +122,7 @@ export class NewsService {
     private readonly prisma: PrismaService,
     private readonly images: PostImageStorage,
     private readonly comments: CommentService,
+    private readonly postCache: PublicPostCache,
   ) {}
 
   async listBanners() {
@@ -131,6 +149,19 @@ export class NewsService {
   }
 
   async getCategory(slug: string, rawQuery?: string, rawPage?: string) {
+    const page = cacheablePage(rawQuery, rawPage);
+    const scope =
+      page && cacheableSlug(slug) ? `category:${slug}:${page}` : undefined;
+    return this.postCache.remember(scope, () =>
+      this.loadCategory(slug, rawQuery, rawPage),
+    );
+  }
+
+  private async loadCategory(
+    slug: string,
+    rawQuery?: string,
+    rawPage?: string,
+  ) {
     const category = await this.prisma.client.categories.findUnique({
       where: { slug },
       select: { id: true, ...categoryFields },
@@ -169,6 +200,13 @@ export class NewsService {
   }
 
   async listLatestPosts(rawQuery?: string, rawPage?: string) {
+    const page = cacheablePage(rawQuery, rawPage);
+    return this.postCache.remember(page ? `latest:${page}` : undefined, () =>
+      this.loadLatestPosts(rawQuery, rawPage),
+    );
+  }
+
+  private async loadLatestPosts(rawQuery?: string, rawPage?: string) {
     const query = rawQuery?.trim().slice(0, 120) ?? '';
     const wherePosts: Prisma.postsWhereInput = {
       published_at: { lte: new Date() },
@@ -207,25 +245,56 @@ export class NewsService {
   }
 
   async getPost(slug: string, id: bigint) {
+    const scope = cacheableSlug(slug) ? `post:${slug}:${id}` : undefined;
+    const cached = await this.postCache.lookup<PostContent>(scope);
+    const where = {
+      id,
+      published_at: { lte: new Date() },
+      categories: { slug },
+    };
+    const engagement = {
+      likes_count: true,
+      comments: {
+        select: publicCommentFields,
+        orderBy: commentsLatestFirst,
+      },
+    } as const satisfies Prisma.postsSelect;
+
+    if (cached.value) {
+      const post = await this.prisma.client.posts.findUnique({
+        where,
+        select: engagement,
+      });
+      if (!post) throw new NotFoundException('Post not found.');
+      return {
+        ...cached.value,
+        likesCount: post.likes_count,
+        comments: post.comments.map(toPublicComment),
+      };
+    }
+
     const post = await this.prisma.client.posts.findUnique({
-      where: { id, published_at: { lte: new Date() }, categories: { slug } },
+      where,
       select: {
         ...postFields,
         content: true,
         categories: { select: categoryFields },
         post_images: { select: { image_url: true }, orderBy: postImageOrder },
-        comments: {
-          select: publicCommentFields,
-          orderBy: commentsLatestFirst,
-        },
+        ...engagement,
       },
     });
     if (!post) throw new NotFoundException('Post not found.');
-    return {
-      ...toPost(post),
+    const { likesCount, ...summary } = toPost(post);
+    const content: PostContent = {
+      ...summary,
       content: post.content,
       category: toCategory(post.categories),
       imageUrls: post.post_images.map((image) => image.image_url),
+    };
+    await this.postCache.store(cached.key, content);
+    return {
+      ...content,
+      likesCount,
       comments: post.comments.map(toPublicComment),
     };
   }
